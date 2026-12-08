@@ -1,0 +1,16 @@
+schema_version: 1
+id: architecture-review
+display_name: Fabric Architecture Review
+version: 2026.12.0
+dependencies: []
+
+source:
+  repository: https://github.com/microsoft/fabric-architecture-review
+  ref: b50b3d1652d830752937f743eb293bf604ebe4f0
+
+source_assets:
+  - far-runtime
+
+shared_resources:
+  uses:
+    - FOS_Lakehouse.Lakehouse
