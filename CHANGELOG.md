@@ -4,6 +4,19 @@
 
 ### Added
 
+- Update the packaged FAR runtime to
+  [v2026.12.0](https://github.com/microsoft/fabric-architecture-review/releases/tag/v2026.12.0):
+  finding Changes against the previous comparable review, cross-workspace
+  dependency impact (ARCH-021), capacity fit (OPS-011, OPS-012), recovery
+  readiness (REL-004, REL-005), new central and owner report pages, and an
+  ontology `WorkspaceDependency` entity. New rules stay not applicable until
+  declared in `FAR_Thresholds`; existing rules and scoring are unchanged.
+- Route the new FAR evidence through FOS schemas: FUAM capacity time points from
+  `capacity_metrics`, FCA quota/subscriptions from `cost`, and previous Gold
+  findings from `far`. FOS's FCA quota table lacks the quota type and collection
+  timestamp FAR requires, so regional-quota checks are reported as unavailable
+  rather than passed.
+
 - Integrate Fabric Architecture Review (FAR) as a selectable FOS module using
   the schema-enabled `FOS_Lakehouse`, schema `far` and `Files/far/`.
 - Package the pinned, MIT-licensed FAR runtime, native review pipeline,

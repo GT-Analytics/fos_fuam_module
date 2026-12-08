@@ -13,8 +13,9 @@ TABLE_SCHEMAS = {
         "widelyshared_organization_links": "adm", "capacity_refreshable_details": "adm",
         "capacity_metrics_by_item_kind_by_day": "capacity_metrics",
         "capacity_metrics_by_item_by_operation_by_day": "capacity_metrics",
+        "capacity_metrics_by_timepoint": "capacity_metrics",
     },
-    "fca": {"focus": "cost", "resources": "cost"},
+    "fca": {"focus": "cost", "resources": "cost", "quota_fabric": "cost", "subscriptions": "cost"},
 }
 
 
