@@ -64,6 +64,10 @@
   deployment, especially connection ownership and owner-model refresh access.
 - Use an explicit workspace allow-list for the first FAR review. A successful
   pipeline does not establish complete evidence or restricted-reader isolation.
+- A repository deployment makes the FAR pipeline's notebooks run as the
+  deployment service principal. With FAR temporary workspace access enabled,
+  have the approved delegated administrator re-save the pipeline before the next
+  review; otherwise access-dependent collectors fail, and nothing is granted.
 - Automated release tests, isolated clean installation, repeat deployment and
   live core-pipeline execution were validated. Optional feature acceptance,
   effective write isolation, owner RLS/expiry/revocation and evidence completeness
