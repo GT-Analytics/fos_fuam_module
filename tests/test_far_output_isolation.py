@@ -15,7 +15,8 @@ RUNTIME = ROOT / "src/modules/architecture-review/far-runtime"
 sys.path.insert(0, str(RUNTIME))
 try:
     from orchestration import runtime, storage
-    from collectors import far_evidence
+    from collectors import enrichment_facts, far_evidence
+    from reports import review_changes
     from reports.agent import data_agent, sdk_deploy
     from reports.ontology import ontology
     from reports.owner import deployment, fabric_runtime, model
@@ -95,6 +96,40 @@ class FarOutputIsolationTests(unittest.TestCase):
                 for _, (_, _, target) in far_evidence.CONTRACTS.items():
                     self.assertEqual(result["tables"][target][0]["fuam_modified_at"], now.isoformat())
                 self.assertEqual(result["tables"]["far_evidence_capacity_resources"][0]["capacity_id"], capacity)
+
+    def test_capacity_fit_quota_and_change_history_use_fos_schemas(self):
+        source, capacity, subscription = [str(UUID(int=n)) for n in (1, 2, 3)]
+        now = datetime(2026, 12, 8, tzinfo=timezone.utc)
+        thresholds = {"operations": {"window_days": 30, "capacity_fit_headroom_ratio": 0.8}}
+        for layout, fuam_schema, fca_schema in (("fos", "capacity_metrics", "cost"), ("dbo", "dbo", "dbo")):
+            with self.subTest(layout=layout):
+                connection = dict(layout=layout, workspace_id=source, lakehouse_id=source, max_age_hours=48)
+                statements = []
+
+                def query(sql):
+                    statements.append(sql)
+                    return []
+
+                enrichment_facts.fuam_facts(query, connection, thresholds, {source}, {capacity}, now)
+                load = [sql for sql in statements if "capacity_metrics_by_timepoint" in sql]
+                self.assertEqual(len(load), 2)
+                self.assertTrue(all(f"FROM {fuam_schema}.capacity_metrics_by_timepoint" in sql for sql in load))
+                statements.clear()
+                quota = enrichment_facts.fca_capacity_quota(query, connection, {subscription}, now)
+                self.assertEqual((quota["status"], quota["reason_code"]), ("unavailable", "no_quota_snapshot"))
+                self.assertEqual(len(statements), 1)
+                self.assertIn(f"FROM {fca_schema}.quota_fabric q", statements[0])
+                self.assertIn(f"JOIN {fca_schema}.subscriptions s", statements[0])
+                self.assertIn(f"FROM {fca_schema}.quota_fabric r", statements[0])
+                if layout == "fos":
+                    self.assertFalse(any("dbo." in sql for sql in load + statements))
+
+        spark = MagicMock()
+        spark.catalog.tableExists.return_value = False
+        with patch.dict(sys.modules, {"pyspark": MagicMock(), "pyspark.sql": MagicMock()}):
+            self.assertEqual(review_changes.previous_findings(spark, "run", now.isoformat(), lambda _: None), [])
+        spark.catalog.tableExists.assert_called_once_with("far.gold_findings")
+        spark.table.assert_not_called()
 
     def test_latest_search_is_confined_to_reviews(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as folder:

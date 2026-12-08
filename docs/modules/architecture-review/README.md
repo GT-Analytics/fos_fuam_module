@@ -148,6 +148,45 @@ Use the collection plan, source coverage and rule results to distinguish
 **execution succeeded** from **all required evidence collected**. Never remove
 these checks just to make a review appear complete.
 
+## FAR 2026.12.0 capabilities
+
+The packaged runtime is FAR
+[`v2026.12.0`](https://github.com/microsoft/fabric-architecture-review/releases/tag/v2026.12.0).
+It adds:
+
+- **Changes:** compares each finding with the latest earlier review that ran
+  the same rule logic over the same workspace scope. Full and targeted reviews
+  are never compared. In FOS, previous findings are read from `far.gold_findings`.
+- **Dependency impact and ARCH-021:** cross-workspace semantic-model/dataflow
+  reads and the effect of moves declared in `planning__proposed_workspace_moves`.
+  The ontology adds a `WorkspaceDependency` entity.
+- **Capacity fit (OPS-011, OPS-012):** suggests or judges F SKUs to load-test
+  from FUAM capacity time points (`capacity_metrics.capacity_metrics_by_timepoint`).
+  No price or cost is read.
+- **Recovery readiness (REL-004, REL-005):** checks critical workspaces declared
+  in `scope__critical_workspace_ids` against their recovery objectives,
+  procedures and restore-test age.
+- **Owner report:** Fix first, Changes, Recovery readiness and Workspace detail
+  pages. The owner model contract is unchanged, so existing owner models are
+  reused under the same row-level security.
+
+The new rules stay not applicable until you declare their inputs in
+`FAR_Thresholds` (or, for OPS-011, enable FUAM). Earlier rules, scoring and
+assessment coverage are unchanged for an existing configuration. See the
+[planning and recovery declarations](https://github.com/microsoft/fabric-architecture-review/blob/b50b3d1652d830752937f743eb293bf604ebe4f0/docs/far-policy-configuration.md#5-planning-and-recovery-declarations-thresholds-library).
+
+### Regional quota in FOS
+
+OPS-011/012 can also check a larger SKU against FCA's regional capacity quota
+(`cost.quota_fabric` with `cost.subscriptions`) for capacities mapped to their
+Azure resource. FAR selects the `CapacityQuota` row and its collection time.
+FOS's current FCA quota loader stores region, usage, limit, date and
+subscription keys, but not the quota type or collection timestamp. In FOS, the
+quota family is therefore recorded as **unavailable**: OPS-011 reports the
+quota as not checked, and OPS-012 reports insufficient evidence rather than a
+fit. Capacity-load evidence from FUAM is unaffected. Do not treat an unchecked
+quota as sufficient.
+
 ## Identities and permissions
 
 FAR has separate permission planes:
@@ -163,6 +202,27 @@ Spark/OneLake operation execute as that service principal. Likewise, Viewer
 can be sufficient for the tested SQL evidence reads without allowing every
 review API. Diagnose the specific 401/403; do not grant Contributor merely to
 fix a read.
+
+### Pipeline execution identity after repository deployment
+
+The pipeline's notebook activities run as the identity that last saved the
+**Fabric Arch Review Pipeline**, not necessarily the person or API caller that
+starts the run. A repository deployment rewrites the pipeline, so afterwards
+Collect, Analyze, Report and Gold run as the **deployment service principal**.
+
+This matters when temporary workspace access is enabled
+(`access_grant__enabled = "true"`). Granting temporary access requires a
+delegated Fabric administrator user; FAR intentionally refuses a
+service-principal grant authority. After a deployment, the access-dependent
+collectors (for example `git_integration`, `semantic_model_definitions`,
+`pipeline_definitions` and `onelake_roles`) then fail with
+`Collection incomplete ... Collection failed`, and no access is granted.
+
+After each deployment with temporary access enabled, have the approved
+delegated administrator open and save the pipeline—or re-save its unchanged
+definition through the Fabric API—before the next review or schedule. Then
+confirm that Collect runs under that user. Do not work around the refusal by
+making a service principal a grant authority.
 
 Workspace Admin, Member and Contributor roles can already write producer data,
 including through inherited group membership. SQL `GRANT SELECT` alone does not
@@ -237,15 +297,24 @@ grants no access. Redeployment preserves configured mail wiring but resets the
 notification default to false; inspect schedule overrides before resuming.
 
 The full native-feature procedures remain in the
-[pinned FAR source](https://github.com/microsoft/fabric-architecture-review/tree/30e91adbed4bb9e6c3793da82ef3e7aaa0eb10ed).
+[pinned FAR source](https://github.com/microsoft/fabric-architecture-review/tree/b50b3d1652d830752937f743eb293bf604ebe4f0).
 This integration retains its MIT license and notices.
 
 ## Upgrade and recovery
 
 - Pause FAR schedules and finish active runs before deploying. Do not upgrade
   the shared runtime underneath a running review.
+- After deploying, restore the intended pipeline execution identity before the
+  next review if temporary workspace access is enabled
+  ([details](#pipeline-execution-identity-after-repository-deployment)).
 - Redeploy the same artifact names to retain IDs, configuration, report
   bindings and history. Folder reconciliation runs on every installation.
+- Upgrading the packaged FAR release adds new `FAR_Thresholds` variables with
+  empty or default values and keeps every value you set. When the rule logic
+  version changes (for example, to 2026.12.0), the first review after upgrading
+  starts a new history on **Trends** and **Changes**; run two comparable
+  reviews before relying on Changes. Republish central chat with **05**, and
+  re-materialize the ontology to use new entities.
 - An Environment publication failure stops setup before review notebooks are
   deployed. Inspect **FAR_Runtime**, resolve its publish error and rerun.
 - Missing-package errors in an existing notebook require the current setup and
@@ -279,6 +348,18 @@ was started in that workspace, and it was removed after validation.
 The separate live pilot verified all four core stages and persisted report/Gold
 outputs. It still contained source snapshots, mapping and item-permission gaps;
 those must not be described as a complete production review.
+
+The upgrade to 2026.12.0 was validated in place on 2026-12-08 in an existing FOS
+workspace. Deploying FAR alone preserved all FAR item IDs and folders, every
+existing Environment, Threshold and Connection value, and the published
+`FAR_Runtime`. Setup added the 11 new threshold variables. After the pipeline's
+execution identity was restored, two scoped reviews completed. The second was
+compared with the first in **Changes**, temporary workspace access was removed
+after each review, and owner access sync completed. Central and owner reports
+contained the new pages. FUAM capacity time points were read from the FOS schema.
+FUAM data in that workspace was stale, and regional quota was unavailable as
+described above. FAR 2026.12.0's own test suite passes on the FOS runtime except
+for the FOS adaptations already present before the upgrade.
 
 ## Validate the integration locally
 
