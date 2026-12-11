@@ -227,7 +227,7 @@ The reviewer also noted that neither Spark nor DAX had been executed. Both were 
 * **No real data.** The meaning of `TotalCUs` (billable and non-billable operations), the time zone of the two sources and the exact Azure meter names in a real export could not be verified. See the assumptions in [Methodology](Methodology.md#assumptions-and-limitations).
 * **Deployment: partly covered.** The module was deployed once to a test workspace (below). The pipelines were not run, and the connections that the pipelines use need credentials that were not set up by this deployment.
 * **Direct Lake behaviour and performance** at scale, including fallback to DirectQuery, were not observed.
-* **No report** is shipped.
+* **The report** was checked on the test workspace; drill-through and tooltips were not exercised interactively. See [Report validation](#report-validation).
 
 ## Deployment to a test workspace
 
@@ -248,6 +248,26 @@ The three modules were deployed with the airgapped deployment script (`cicd/rele
 The notebook in the service had been edited by hand before these runs: `NO_COST_CURRENCY` was `"EUR"` instead of `"(none)"`. `(none)` is the placeholder of consumption without cost: it is not a currency, the semantic model leaves it out when it counts currencies, and the tests rely on it. `"EUR"` would add a second currency to a tenant billed in USD and blank the amounts of an unfiltered report. The deployed notebook was brought back in line with this repository.
 
 Not done: I did not run the pipelines. The consumption data of this workspace cover only part of the cost period.
+
+## Report validation
+
+`Cost_Allocation_Report` was built, published into `Cost Allocation / Reporting` of the test workspace (bound to the existing `Cost_Allocation_SM`: no second model, no second report) and checked as follows.
+
+| Check | Result |
+|---|---|
+| Structure | `pbir validate --all` passes: 9 pages, 177 visuals, schema versions of the repository's reports, every field reference resolved against the TMDL of the model |
+| Repository tests | Four tests (`tests/test_cost_allocation_module.py`): the report is bound to the `fos_id` of the model and complete; every field of every visual exists in the model or among the report measures (no hidden column); the report measures only use objects of the model; no visual combines a workspace or item field with an Azure cost measure, or a cost pool field with an allocated measure. Each one was shown to fail when the report is broken on purpose |
+| Report measures | The 14 measures were evaluated on the **deployed Direct Lake model** with `DEFINE MEASURE`, unfiltered and by capacity: 95 days with cost, 1,617 billing lines (the figure of the load reconciliation), billed minus effective 0, 6.3% of the days with cost have consumption data, 7 days with consumption, fully loaded cost per CU-hour 2.21, 35 workspaces, 0% mapped. One defect found and fixed: `Mapped Workspaces %` returned blank instead of 0% when nothing is mapped |
+| Rendering | Every page was rendered by the Power BI service (the report embedded in a local page with a user token, in a headless browser) because *Export report to image* is disabled in the tenant; that setting was not changed |
+| Values | The figures shown equal the DAX results: effective cost 803.94, idle 578.63 (97.7%), pause surcharge 208.71 (monthly 6.86, 33.68, 165.35, 2.81), allocated 0.67 (0.1% of the cost), not allocated by reason 790.20 / 11.55 / 1.53, cost by capacity 766.35 / 34.98 / 2.32 / 0.29, 25.2 CU-hours, 26 workspaces, 108 items, idle share by capacity 99.5% / 97.8% / 95.0%, billed capacity that matches a monitored one 768.96 against 34.98 that does not |
+
+Defects found by looking at the rendered pages, all fixed: titles and text boxes clipped, with a scrollbar (the box was smaller than its text); the *Between* date slicer collapsed to an icon in a short box; the page navigator listed the hidden drill-through pages; the two capacities `fskucapacity1` and `fskucapacityfcc` were both shortened to `fskucapa...`; CU-hours were drawn on the cost axis of the combo chart instead of a secondary axis; the reconciliation difference showed `($0.00)` (floating-point noise); a card in the header painted a white box over the dark band; a donut chart with six slices of very unequal size was unreadable (replaced by a ranked bar chart); the *Back* button showed nothing; the tooltip page showed two of its four figures.
+
+Not covered:
+
+* **Drill-through and tooltips were not exercised.** The two drill-through pages and the tooltip page exist, the service imported and rendered them, and their definitions use the structures that Power BI writes for these features (the tooltip type is `ReportPage`; the preview catalog of `pbir`, the validator used here, does not list that value and flags it as a warning). The right-click menu and the hover did not open in the headless browser, so the way a selected capacity or workspace filters the target page was not observed. Check it once in the service.
+* **One tenant, one small dataset**: a single billing currency (the multi-currency behaviour of the measures is covered by the model checks, not by this report), a single subscription, all workspaces `Unmapped`. The business unit views are therefore a single bar, and the accountability matrix without business units was not seen with real mappings.
+* Performance on a long history, row level security, Power BI Desktop, the mobile layout (none is defined) and the *Export* and *Subscribe* features.
 
 ## Validate on real data after deployment
 

@@ -76,13 +76,14 @@ Details, commands and troubleshooting: [Deploy and use](Deploy_and_Use.md).
 | Independent review of the notebooks, the model, the wiring, the documentation and the tests | **Done**, findings fixed and covered by tests ([Validation](Validation.md#independent-review)) |
 | Direct Lake semantic model | **Implemented.** TMDL loaded with the Tabular Object Model, references checked by tests. The DAX was **not executed** (no Power BI engine available), see [Validation](Validation.md#what-is-not-covered) |
 | Execution on a Fabric Spark runtime | **Not executed** (no live Fabric). The SQL is restricted to a subset that Spark SQL and DuckDB share |
-| Report on top of the semantic model | **Proposed** ([blueprint](Architecture.md#report-blueprint-proposed)), not shipped |
+| Report on top of the semantic model | **Implemented**: `Cost_Allocation_Report`, 6 pages, 2 drill-through pages and a tooltip page ([Report](Report.md)). Checked on the deployed test workspace; drill-through and tooltips were not exercised interactively, see [Validation](Validation.md#report-validation) |
 | Workload-aware allocation, storage allocation by item size, history of business unit assignments, CSV-driven mapping | **Proposed** ([improvements](Methodology.md#proposed-improvements-not-implemented)) |
 
 ## Documentation
 
 * [Methodology](Methodology.md): data compatibility, formulas, cost pools, edge cases, assumptions and limitations
-* [Architecture](Architecture.md): options evaluated, data model, semantic model, orchestration, report blueprint
+* [Architecture](Architecture.md): options evaluated, data model, semantic model, orchestration, report
+* [Report](Report.md): pages, data sources, report-level measures, assumptions and limitations of the report
 * [Deploy and use](Deploy_and_Use.md): enable, configure, operate, troubleshoot, remove
 * [Validation](Validation.md): what was tested and how, what is not covered, checks to run on real data
 * [Changelog](changelog.md)

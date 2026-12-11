@@ -20,6 +20,10 @@
         "fos_id": "97cb3312-7b1b-3a50-a316-e9e1a3436d9f"
     },
     {
+        "name": "Cost_Allocation_Report.Report",
+        "fos_id": "df827e77-0f2d-39d9-8c85-6f4e03089d83"
+    },
+    {
         "name": "Load_Cost_Allocation_E2E.DataPipeline",
         "fos_id": "ccc66cb9-56ec-38e1-b507-eb221d604bc2"
     }

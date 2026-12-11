@@ -154,4 +154,3 @@ Method A is the default because it is the only one that can be explained in one 
 * **Versioned business unit assignment** (valid from / to) to keep history stable when workspaces move.
 * **CSV-driven mapping**: read `Files/cost_allocation/workspace_mapping.csv` so that business users maintain the mapping without Spark.
 * **Autoscale and overage** attributed to the days and items that were throttled, when the metrics allow it.
-* **A report** on top of the semantic model ([blueprint](Architecture.md#report-blueprint-proposed)).

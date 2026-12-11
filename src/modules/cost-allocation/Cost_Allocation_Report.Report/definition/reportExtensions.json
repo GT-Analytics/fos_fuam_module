@@ -1,0 +1,138 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/reportExtension/1.0.0/schema.json",
+  "name": "extension",
+  "entities": [
+    {
+      "name": "cost_pool_daily",
+      "measures": [
+        {
+          "name": "Days with Cost",
+          "dataType": "Integer",
+          "formatString": "0",
+          "expression": "DISTINCTCOUNT('cost_pool_daily'[DateKey])",
+          "description": "Number of days that have Azure cost in the current selection.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Billing Lines",
+          "dataType": "Integer",
+          "formatString": "#,0",
+          "expression": "SUM('cost_pool_daily'[LineCount])",
+          "description": "Number of Azure cost lines behind the selection.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Billed minus Effective Cost",
+          "dataType": "Double",
+          "formatString": "#,0.00;(#,0.00);#,0.00",
+          "expression": "[Azure Billed Cost] - [Azure Effective Cost]",
+          "description": "Cash view minus effective view. Not zero once reservations or savings plans are amortized.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Cost Days with Consumption %",
+          "dataType": "Double",
+          "formatString": "0.0%;-0.0%;0.0%",
+          "expression": "VAR _days = VALUES('calendar'[DateKey])\nVAR _withCost = FILTER(_days, CALCULATE(COUNTROWS('cost_pool_daily')) > 0)\nVAR _both = FILTER(_withCost, CALCULATE(COUNTROWS('item_allocation_daily')) > 0)\nRETURN DIVIDE(COUNTROWS(_both), COUNTROWS(_withCost))",
+          "description": "Share of the days with Azure cost that also have capacity-metrics consumption data.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Data Coverage",
+          "dataType": "Text",
+          "expression": "VAR _days = VALUES('calendar'[Date])\nVAR _cost = FILTER(_days, CALCULATE(COUNTROWS('cost_pool_daily')) > 0)\nVAR _cons = FILTER(_days, CALCULATE(COUNTROWS('item_allocation_daily')) > 0)\nRETURN \"Billing \" & IF(COUNTROWS(_cost) = 0, \"none\", FORMAT(MINX(_cost, 'calendar'[Date]), \"d mmm yyyy\") & \" - \" & FORMAT(MAXX(_cost, 'calendar'[Date]), \"d mmm yyyy\"))\n    & \"   |   Consumption \" & IF(COUNTROWS(_cons) = 0, \"none\", FORMAT(MINX(_cons, 'calendar'[Date]), \"d mmm yyyy\") & \" - \" & FORMAT(MAXX(_cons, 'calendar'[Date]), \"d mmm yyyy\"))",
+          "description": "Date range of the billing data and of the consumption data in the current selection.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Reconciliation Color",
+          "dataType": "Text",
+          "expression": "SWITCH([Reconciliation Status], \"OK\", \"#107C41\", \"CHECK\", \"#D9534F\", \"#5B6B7A\")",
+          "description": "Color of the reconciliation status (formatting helper).",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Reconciliation Difference Rounded",
+          "dataType": "Double",
+          "formatString": "#,0.00;(#,0.00);#,0.00",
+          "expression": "ROUND([Reconciliation Difference], 2)",
+          "description": "Reconciliation difference rounded to the cent, so that floating-point noise does not show as (0.00).",
+          "displayFolder": "Report measures"
+        }
+      ]
+    },
+    {
+      "name": "item_allocation_daily",
+      "measures": [
+        {
+          "name": "Days with Consumption",
+          "dataType": "Integer",
+          "formatString": "0",
+          "expression": "DISTINCTCOUNT('item_allocation_daily'[DateKey])",
+          "description": "Number of days that have capacity-metrics consumption data in the current selection.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Fully Loaded Cost per CU-hour",
+          "dataType": "Double",
+          "formatString": "#,0.00;(#,0.00);#,0.00",
+          "expression": "DIVIDE([Fully Loaded Cost], [Consumption CU-hours])",
+          "description": "Allocated cost plus the share of idle capacity, per CU-hour consumed (billing currency).",
+          "displayFolder": "Report measures"
+        }
+      ]
+    },
+    {
+      "name": "workspace",
+      "measures": [
+        {
+          "name": "Workspaces in Inventory",
+          "dataType": "Integer",
+          "formatString": "0",
+          "expression": "CALCULATE(DISTINCTCOUNT('workspace'[WorkspaceId]), 'workspace'[IsKnown] = TRUE())",
+          "description": "Workspaces of the FUAM inventory.",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Mapped Workspaces %",
+          "dataType": "Double",
+          "formatString": "0.0%;-0.0%;0.0%",
+          "expression": "VAR _known = CALCULATE(DISTINCTCOUNT('workspace'[WorkspaceId]), 'workspace'[IsKnown] = TRUE())\nVAR _mapped = COALESCE(CALCULATE(DISTINCTCOUNT('workspace'[WorkspaceId]), 'workspace'[IsKnown] = TRUE(), 'workspace'[BusinessUnit] <> \"Unmapped\"), 0)\nRETURN DIVIDE(_mapped, _known)",
+          "description": "Share of workspaces that have a business unit (from config_workspace_mapping or a Fabric domain).",
+          "displayFolder": "Report measures"
+        }
+      ]
+    },
+    {
+      "name": "validation_results",
+      "measures": [
+        {
+          "name": "Check Status Color",
+          "dataType": "Text",
+          "expression": "SWITCH(SELECTEDVALUE('validation_results'[Status]), \"PASS\", \"#107C41\", \"WARN\", \"#C77700\", \"FAIL\", \"#D9534F\", \"#5B6B7A\")",
+          "description": "Color of a check status (formatting helper).",
+          "displayFolder": "Report measures"
+        },
+        {
+          "name": "Data Quality Color",
+          "dataType": "Text",
+          "expression": "SWITCH([Data Quality Status], \"OK\", \"#107C41\", \"Warnings\", \"#C77700\", \"Errors\", \"#D9534F\", \"#5B6B7A\")",
+          "description": "Color of the data quality status (formatting helper).",
+          "displayFolder": "Report measures"
+        }
+      ]
+    },
+    {
+      "name": "run_log",
+      "measures": [
+        {
+          "name": "Run Status Color",
+          "dataType": "Text",
+          "expression": "SWITCH(SELECTEDVALUE('run_log'[Status]), \"SUCCEEDED\", \"#107C41\", \"FAILED\", \"#D9534F\", \"#5B6B7A\")",
+          "description": "Color of a run status (formatting helper).",
+          "displayFolder": "Report measures"
+        }
+      ]
+    }
+  ]
+}

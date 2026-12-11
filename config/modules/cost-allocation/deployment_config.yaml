@@ -27,4 +27,5 @@ folders:
           - Load_Cost_Allocation_E2E.DataPipeline
       - name: Reporting
         items:
+          - Cost_Allocation_Report.Report
           - Cost_Allocation_SM.SemanticModel

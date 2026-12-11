@@ -12,6 +12,7 @@ First version of the optional Cost Allocation module.
 * Reload window with automatic recomputation of the whole history on the first run, when the policy, the meter classification, the overrides or the capacity mapping change, and when earlier history arrives. A run that did not finish is repaired by the next one. Run log.
 * 24 validation checks (7 ERROR, 15 WARN, 2 INFO) that reconcile the result with the Azure cost per day, resource, subscription and currency.
 * Direct Lake semantic model `Cost_Allocation_SM` with allocated cost, Azure cost, reconciliation and data quality measures. Amounts are never added up across currencies, and a measure is blank where a filter cannot apply to its table.
+* Report `Cost_Allocation_Report` on the model: executive overview, cost allocation and accountability, capacity efficiency, billing and cost pools, optimization opportunities, data integration and observability, with drill-through (capacity, workspace) and a tooltip page. It keeps billed cost, calculated allocation and technical consumption apart and states what the model does not contain. See [Report](Report.md).
 * Pipeline `Load_Cost_Allocation_E2E` and notebooks `Init_Cost_Allocation_Lakehouse_Tables` and `Load_Cost_Allocation`.
 
 ### Notes

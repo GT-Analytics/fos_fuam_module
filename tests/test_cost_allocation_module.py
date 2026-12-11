@@ -25,6 +25,7 @@ MODEL = SRC / "Cost_Allocation_SM.SemanticModel" / "definition"
 INIT_NOTEBOOK = SRC / "Init_Cost_Allocation_Lakehouse_Tables.Notebook" / "notebook-content.ipynb"
 LOAD_NOTEBOOK = SRC / "Load_Cost_Allocation.Notebook" / "notebook-content.ipynb"
 PIPELINE = SRC / "Load_Cost_Allocation_E2E.DataPipeline" / "pipeline-content.json"
+REPORT = SRC / "Cost_Allocation_Report.Report"
 
 GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 EMPTY_GUID = "00000000-0000-0000-0000-000000000000"
@@ -115,6 +116,39 @@ def dax_references(measure_text):
     return qualified, bare
 
 
+def report_visuals():
+    """{page folder: [(visual name, visual.json content)]} of the report."""
+    pages = {}
+    for page in sorted((REPORT / "definition" / "pages").iterdir()):
+        if page.is_dir():
+            pages[page.name] = [(v.parent.name, json.loads(v.read_text(encoding="utf-8")))
+                                for v in sorted((page / "visuals").glob("*/visual.json"))]
+    return pages
+
+
+def field_references(node):
+    """(entity, property, kind, is_report_measure) of every field reference found under a JSON node."""
+    refs = []
+    if isinstance(node, dict):
+        for kind in ("Column", "Measure"):
+            ref = node.get(kind)
+            if isinstance(ref, dict) and "Property" in ref:
+                source = ref.get("Expression", {}).get("SourceRef", {})
+                if "Entity" in source:
+                    refs.append((source["Entity"], ref["Property"], kind, source.get("Schema") == "extension"))
+        for value in node.values():
+            refs.extend(field_references(value))
+    elif isinstance(node, list):
+        for value in node:
+            refs.extend(field_references(value))
+    return refs
+
+
+def report_extension_measures():
+    extension = json.loads((REPORT / "definition" / "reportExtensions.json").read_text(encoding="utf-8"))
+    return [(entity["name"], measure) for entity in extension["entities"] for measure in entity["measures"]]
+
+
 class CostAllocationModuleTests(unittest.TestCase):
     def test_definition_files_are_valid_json(self):
         for path in sorted(SRC.rglob("*")):
@@ -147,7 +181,8 @@ class CostAllocationModuleTests(unittest.TestCase):
             self.assertEqual(selected["modules"], ["admin-monitoring", "cost-analysis", MODULE_ID])
             output = Path(folder) / "selected"
             for item in ("Init_Cost_Allocation_Lakehouse_Tables.Notebook", "Load_Cost_Allocation.Notebook",
-                         "Load_Cost_Allocation_E2E.DataPipeline", "Cost_Allocation_SM.SemanticModel"):
+                         "Load_Cost_Allocation_E2E.DataPipeline", "Cost_Allocation_SM.SemanticModel",
+                         "Cost_Allocation_Report.Report"):
                 self.assertTrue((output / "src" / item).is_dir(), item)
             composed = yaml.safe_load((output / "config" / "deployment_config.yaml").read_text(encoding="utf-8"))
             self.assertIn("allocation", composed["lakehouse_schemas"]["FOS_Lakehouse.Lakehouse"])
@@ -174,6 +209,75 @@ class CostAllocationModuleTests(unittest.TestCase):
         exporter = yaml.safe_load((REPO_ROOT / "cicd" / "modules" / MODULE_ID / "item_src_config.yaml").read_text(encoding="utf-8"))
         self.assertIn("workspace", exporter)
         self.assertEqual(set(exporter["items"]), items | {"FOS_Lakehouse.Lakehouse"})
+
+    def test_the_report_is_bound_to_the_module_model_and_complete(self):
+        order = [entry["name"] for entry in json.loads((CONFIG / "deployment_order.json").read_text(encoding="utf-8"))]
+        fos_ids = {entry["name"]: entry["fos_id"] for entry in
+                   json.loads((CONFIG / "deployment_order.json").read_text(encoding="utf-8"))}
+        self.assertLess(order.index("Cost_Allocation_SM.SemanticModel"), order.index("Cost_Allocation_Report.Report"))
+        connection = json.loads((REPORT / "definition.pbir").read_text(encoding="utf-8"))["datasetReference"]["byConnection"]
+        self.assertEqual(connection["pbiModelDatabaseName"], fos_ids["Cost_Allocation_SM.SemanticModel"])
+        self.assertIn("initial catalog=Cost_Allocation_SM;", connection["connectionString"])
+        pages = json.loads((REPORT / "definition" / "pages" / "pages.json").read_text(encoding="utf-8"))
+        folders = {p.name for p in (REPORT / "definition" / "pages").iterdir() if p.is_dir()}
+        self.assertEqual(set(pages["pageOrder"]), folders)
+        self.assertIn(pages["activePageName"], folders)
+        platform = json.loads((REPORT / ".platform").read_text(encoding="utf-8"))
+        self.assertEqual(platform["metadata"]["displayName"], "Cost_Allocation_Report")
+
+    def test_every_field_of_the_report_exists_in_the_model_or_is_a_report_measure(self):
+        model = parse_tmdl_tables()
+        report_measures = {(entity, measure["name"]) for entity, measure in report_extension_measures()}
+        model_measures = {name for table in model.values() for name in table["measures"]}
+        self.assertTrue({entity for entity, _ in report_measures} <= set(model), "report measures sit on model tables")
+        self.assertFalse({name for _, name in report_measures} & model_measures, "names must be unique in the model")
+        checked = 0
+        for page_folder in sorted((REPORT / "definition" / "pages").iterdir()):
+            if not page_folder.is_dir():
+                continue
+            documents = [("page", json.loads((page_folder / "page.json").read_text(encoding="utf-8")))]
+            documents += report_visuals()[page_folder.name]
+            for name, document in documents:
+                for entity, prop, kind, is_report_measure in field_references(document):
+                    checked += 1
+                    with self.subTest(page=page_folder.name, visual=name, field=f"{entity}[{prop}]"):
+                        self.assertIn(entity, model)
+                        if is_report_measure:
+                            self.assertIn((entity, prop), report_measures)
+                        elif kind == "Column":
+                            self.assertIn(prop, model[entity]["columns"])
+                            self.assertFalse(model[entity]["columns"][prop]["hidden"], "hidden column used in a report")
+                        else:
+                            self.assertIn(prop, model[entity]["measures"])
+        self.assertGreater(checked, 100)
+
+    def test_report_measures_only_use_objects_of_the_model(self):
+        model = parse_tmdl_tables()
+        model_measures = {name for table in model.values() for name in table["measures"]}
+        report_measures = {measure["name"] for _, measure in report_extension_measures()}
+        for entity, measure in report_extension_measures():
+            with self.subTest(measure=measure["name"]):
+                self.assertIn(measure["dataType"], {"Integer", "Double", "Text"})
+                qualified, bare = dax_references(measure["expression"])
+                for table, member in qualified:
+                    self.assertIn(table, model)
+                    self.assertTrue(member in model[table]["columns"] or member in model[table]["measures"], member)
+                for name in bare:
+                    self.assertIn(name, model_measures | report_measures)
+
+    def test_no_visual_asks_a_measure_for_a_filter_the_model_refuses(self):
+        """Azure cost measures are blank when workspace or item is filtered, allocation measures when a cost pool is."""
+        pool_tables, item_tables = {"cost_pool", "cost_pool_daily"}, {"workspace", "item", "item_allocation_daily"}
+        for page, visuals in report_visuals().items():
+            for name, visual in visuals:
+                refs = field_references(visual)
+                dimensions = {entity for entity, _, kind, _ in refs if kind == "Column"}
+                measures = {entity for entity, _, kind, is_report in refs if kind == "Measure" and not is_report}
+                with self.subTest(page=page, visual=name):
+                    if "item_allocation_daily" in measures:
+                        self.assertFalse(dimensions & pool_tables, "allocation measure with a cost pool field")
+                    if "cost_pool_daily" in measures:
+                        self.assertFalse(dimensions & item_tables, "Azure cost measure with a workspace or item field")
 
     def test_notebooks_use_the_fos_lakehouse_and_the_allocation_schema(self):
         order = {e["name"]: e["fos_id"] for e in json.loads((CONFIG / "deployment_order.json").read_text(encoding="utf-8"))}

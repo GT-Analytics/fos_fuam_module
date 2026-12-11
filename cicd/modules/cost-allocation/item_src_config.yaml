@@ -5,4 +5,5 @@ items:
   - Init_Cost_Allocation_Lakehouse_Tables.Notebook
   - Load_Cost_Allocation.Notebook
   - Cost_Allocation_SM.SemanticModel
+  - Cost_Allocation_Report.Report
   - Load_Cost_Allocation_E2E.DataPipeline

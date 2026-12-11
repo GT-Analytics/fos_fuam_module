@@ -31,6 +31,7 @@ The chosen design is **curated Delta tables plus a Direct Lake model**. Views we
 | `Load_Cost_Allocation` | Notebook | Cost Allocation / Data Load |
 | `Load_Cost_Allocation_E2E` | Data pipeline | Cost Allocation / Data Load |
 | `Cost_Allocation_SM` | Semantic model (Direct Lake) | Cost Allocation / Reporting |
+| `Cost_Allocation_Report` | Report (live connection to `Cost_Allocation_SM`) | Cost Allocation / Reporting |
 
 Files: `src/modules/cost-allocation/`, `config/modules/cost-allocation/` (module, deployment order and configuration), `cicd/modules/cost-allocation/item_src_config.yaml` (exporter), `data/modules/cost-allocation/current_cost_allocation_version.json`.
 
@@ -158,16 +159,10 @@ All relationships are many-to-one, single direction, from the facts to the dimen
 
 Schedule it **once a day after** `Load_FOS_Data_E2E` (capacity metrics) and `Load Cost_Analysis E2E`. The pipeline does not call the other pipelines: the modules stay independent. Direct Lake picks the new data up when the model setting *Keep your Direct Lake data up to date* is on (the default); otherwise refresh the model after the load.
 
-## Report blueprint (proposed)
+## Report
 
-Not shipped: a report definition that was never imported into Power BI could break the deployment of the module, and the measures were only evaluated on a local engine. A report built on the model could contain these pages. Put `[Allocation Notice]` in the footer of each page.
-
-1. **Overview**: cards for Azure Effective Cost, Allocated Cost, Allocation Coverage %, Idle Capacity %, Reconciliation Status; allocated cost by month; allocated cost by business unit.
-2. **Business units and workspaces**: matrix on *Business hierarchy* with Allocated Cost, % of total, MoM %, CU-hours, cost per CU-hour; slicers for month, capacity and business unit.
-3. **Items**: table of the top items by allocated cost with item type, workspace and CU-hours.
-4. **Capacities**: Azure Effective Cost, Used Capacity Cost, Idle Capacity Cost, Idle Capacity %, Allocated Cost and `MatchStatus` per capacity.
-5. **Reconciliation and data quality**: cost by pool (`cost_pool[PoolName]`) with allocated and not allocated cost, `UnallocatedReason`, the table of `validation_results`, `Last Successful Load`, `Currency Warning`.
+`Cost_Allocation_Report` is a thin report: a live connection to `Cost_Allocation_SM`, no model of its own, and no change to the model (its 14 own measures are report-level measures that count, divide or return a color, never an amount). Pages, data sources, rules and limits are described in [Report](Report.md). Two design rules come from the model: the slicers only use the dimensions that both facts share (date, capacity, currency), and no visual combines a workspace or item field with an Azure cost measure, or a cost pool field with an allocated measure, because the model returns blank for those combinations.
 
 ## Removal
 
-Delete the four items of the *Cost Allocation* folder and drop the `allocation` schema (see [Deploy and use](Deploy_and_Use.md#remove-the-module)). Nothing else depends on them.
+Delete the five items of the *Cost Allocation* folder and drop the `allocation` schema (see [Deploy and use](Deploy_and_Use.md#remove-the-module)). Nothing else depends on them.

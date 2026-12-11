@@ -116,7 +116,7 @@ Do not run two loads at the same time, and do not schedule the pipeline while th
 
 ## 5. Read the results
 
-Open `Cost_Allocation_SM` and build a report, or use *Explore*. Start with the page of checks:
+Open `Cost_Allocation_Report` (folder *Cost Allocation / Reporting*, see [Report](Report.md)), or build your own report on `Cost_Allocation_SM`, or use *Explore*. The report is a live connection to the model: refresh the model after a load to see new data. Start with the *Data integration* page, which shows the checks and the load history:
 
 * `Reconciliation Status` must be OK, `Reconciliation Difference` 0.
 * `Data Quality Status` should be OK; Warnings tell what is not allocated.
