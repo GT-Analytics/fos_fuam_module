@@ -81,6 +81,9 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
             "cost-analysis/Init_Cost_Analysis_Lakehouse_Tables.Notebook/notebook-content.ipynb": (
                 "cost",
             ),
+            "cost-allocation/Init_Cost_Allocation_Lakehouse_Tables.Notebook/notebook-content.ipynb": (
+                "allocation",
+            ),
         }
         for relative_path, schemas in expected_schemas.items():
             with self.subTest(path=relative_path):
@@ -106,6 +109,8 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                 notebook = json.loads(path.read_text(encoding="utf-8"))
                 if "cost-analysis" in path.parts:
                     expected_schema = "cost"
+                elif "cost-allocation" in path.parts:
+                    expected_schema = "allocation"
                 elif any("CapacityMetricData" in part for part in path.parts):
                     expected_schema = "capacity_metrics"
                 else:
@@ -265,6 +270,18 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
             {"schema": "cost", "table": "subscriptions"},
         )
 
+    def test_cost_allocation_uses_allocation_schema(self):
+        config = yaml.safe_load(
+            (
+                REPO_ROOT
+                / "config/modules/cost-allocation/deployment_config.yaml"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            config["lakehouse_schemas"],
+            {"FOS_Lakehouse.Lakehouse": ["allocation"]},
+        )
+
     def test_direct_lake_partitions_use_module_schema(self):
         table_files = list(MODULES_ROOT.rglob("*.SemanticModel/definition/tables/*.tmdl"))
         direct_lake_files = [
@@ -277,6 +294,8 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
             with self.subTest(path=path):
                 if "cost-analysis" in path.parts:
                     expected_schema = "cost"
+                elif "cost-allocation" in path.parts:
+                    expected_schema = "allocation"
                 elif "metrics" in path.stem.lower():
                     expected_schema = "capacity_metrics"
                 else:

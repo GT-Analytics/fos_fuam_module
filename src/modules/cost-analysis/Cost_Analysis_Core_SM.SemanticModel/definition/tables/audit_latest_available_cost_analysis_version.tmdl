@@ -16,7 +16,7 @@ table audit_latest_available_cost_analysis_version
 		changedProperty = Description
 
 	/// A static string value for Cost_Analysis Release.
-	measure 'Cost_Analysis Release' = "2026.10.29"
+	measure 'Cost_Analysis Release' = "2026.11.26"
 		lineageTag: ba9a1bef-cb0e-42f4-8d14-ad6467ada7b7
 
 		changedProperty = Name
@@ -106,4 +106,6 @@ table audit_latest_available_cost_analysis_version
 			expressionSource: DatabaseQuery
 
 	changedProperty = Description
+
+	annotation PBI_ResultType = Table
 

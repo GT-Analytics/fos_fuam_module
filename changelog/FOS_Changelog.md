@@ -2,6 +2,23 @@
 for Fabric Unified Admin Monitoring solution accelerator.
 
 --------------------------
+## 🚧 Unreleased
+
+### 📈 Enhancements
+
+- **Fabric Cost Analysis module synchronized with the latest standalone release (2026.11.26)**
+    - Quotas are collected by quota (new columns `QuotaId`, `QuotaName`, `Unit`, `CollectionTimestamp`) for 54 regions, with a redesigned quota page
+    - New *Meter Analysis* report page, On-Demand cost measures and an updated `Meters.csv`
+    - ⚠️ *OneLake* cost no longer contains the On-Demand OneLake meters and *Additional cost* now includes the *OnDemand Cost*: the total cost is unchanged, its split is not
+    - Publish the module to the release repository so that `Meters.csv` and the version file are available to existing deployments
+    - New tooling to keep the module in sync with its upstream: [How to sync an upstream module](../how-to/How_to_sync_upstream_module.md), [gap analysis](../docs/upstream-sync/cost-analysis-gap-analysis-2026.11.26.md)
+- **New optional module: Fabric Cost Allocation**
+    - Allocates the Azure cost of Fabric capacities (Cost Analysis) to workspaces, items, teams and business units in proportion to their CU consumption (Admin Monitoring)
+    - Not part of the default release: select `cost-allocation` when deploying (the two modules it reads are added automatically)
+    - Allocated cost is a calculation, not an Azure bill; the part that cannot be allocated stays visible and is reconciled with the Azure cost
+    - Documentation: [Fabric Cost Allocation](../docs/modules/cost-allocation/README.md)
+
+--------------------------
 ## 📦 2026.6.1
 
 Date: 2026-06-02

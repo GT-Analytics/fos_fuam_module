@@ -1,0 +1,159 @@
+schema_version: 1
+module: cost-analysis
+
+# How the standalone Fabric Cost Analysis (FCA) solution is adapted to FOS.
+# Read by cicd/upstream/sync_upstream.py. See how-to/How_to_sync_upstream_module.md.
+# This file is development-only (like item_src_config.yaml) and is not published to the release repository.
+
+upstream:
+  name: Fabric Cost Analysis (FCA)
+  repository: https://github.com/microsoft/fabric-toolbox
+  path: monitoring/fabric-cost-analysis
+  ref: main
+  version_file: data/current_fca_version.json
+  version_key: current_fca_version
+  # Lists the source-workspace item ids that appear inside the upstream item definitions.
+  deployment_order: config/deployment_order.json
+  deployment_config: config/deployment_config.yaml
+
+fos:
+  id_prefix: FOS
+  workspace_item: FOS.Workspace
+  lakehouse_item: FOS_Lakehouse.Lakehouse
+  lakehouse_name: FOS_Lakehouse
+  schema: cost
+  # Where FOS-hosted copies of the upstream data files are published.
+  release_raw_base: https://raw.githubusercontent.com/GT-Analytics/fos_release/refs/heads/main
+  module_config: config/modules/cost-analysis
+  item_src_config: cicd/modules/cost-analysis/item_src_config.yaml
+
+# Upstream tree -> FOS tree. "kind" selects the content adapter (see fos_adapter.py).
+layout:
+  - name: items
+    kind: fabric-items
+    upstream: src
+    fos: src/modules/cost-analysis
+    exclude:
+      - "**/.pbi/localSettings.json"
+      - "**/.pbi/cache.abf"
+  - name: data
+    kind: data
+    upstream: data
+    fos: data/modules/cost-analysis
+  - name: docs
+    kind: docs
+    upstream: "."
+    fos: docs/modules/cost-analysis
+    include:
+      - "*.md"
+      - "changelog/*.md"
+      - "media/*"
+    exclude:
+      # Standalone sample report (7 MB), not part of the FOS deployment.
+      - "media/*.pbix"
+
+adapt:
+  # Name of the Lakehouse the upstream notebooks/pipelines are attached to.
+  upstream_lakehouse_name: FCA
+
+  # Upstream deployment_order.json entries that are not Fabric items in src/.
+  # Item names themselves are derived with the token rules below (FCA -> Cost_Analysis).
+  entities:
+    FCA.Workspace: FOS.Workspace
+    FCA.Lakehouse: FOS_Lakehouse.Lakehouse
+
+  # Applied to file names and file content (not inside absolute URLs), after the context rules, in this order.
+  # guard_hex: do not touch the text when it is glued to hexadecimal characters (generated ids such as 889c84f1fca231fae424).
+  tokens:
+    - {find: FCA, replace: Cost_Analysis}
+    - {find: fca, replace: cost_analysis, guard_hex: true}
+
+  # Context rules, applied before the token rules. Python regular expressions on the (LF normalized) text.
+  rules:
+    - name: version file is served from the FOS release repository
+      files: ["*.ipynb"]
+      pattern: 'https://raw\.githubusercontent\.com/[^/"\\]+/fabric-toolbox/refs/heads/[^/"\\]+/monitoring/fabric-cost-analysis/data/current_fca_version\.json'
+      replace: '{release_raw_base}/data/modules/cost-analysis/current_cost_analysis_version.json'
+    - name: Meters.csv is served from the FOS release repository
+      files: ["*.ipynb"]
+      pattern: 'https://raw\.githubusercontent\.com/[^/"\\]+/fabric-toolbox/refs/heads/[^/"\\]+/monitoring/fabric-cost-analysis/data/Meters\.csv'
+      replace: '{release_raw_base}/data/modules/cost-analysis/Meters.csv'
+    - name: upstream Lakehouse name in JSON/configure blocks
+      files: ["*.ipynb", "*.json"]
+      pattern: '(\\?"(?:default_lakehouse_name|name)\\?"\s*:\s*\\?")FCA(\\?")'
+      replace: '\1{lakehouse_name}\2'
+    - name: fabric-cicd parameter file Lakehouse reference
+      files: ["parameter.yml"]
+      pattern: 'Lakehouse\.FCA\.'
+      replace: 'Lakehouse.{lakehouse_name}.'
+    - name: maintenance notebook targets the FOS Lakehouse and its module schema
+      files: ["*.ipynb"]
+      pattern: 'FUAM_Lakehouse\.'
+      replace: '{lakehouse_name}.{schema}.'
+    - name: report connection uses the FOS workspace
+      files: ["definition.pbir"]
+      pattern: 'myorg/Focus;'
+      replace: 'myorg/FOS;'
+    - name: report definition schema as exported by the Fabric CLI
+      files: ["definition.pbir"]
+      pattern: 'definitionProperties/1\.0\.0/schema\.json'
+      replace: 'definitionProperties/2.0.0/schema.json'
+    - name: semantic model lineage tags use the module schema
+      files: ["*.tmdl"]
+      pattern: '\[dbo\]\.\['
+      replace: '[{schema}].['
+    - name: Direct Lake partitions use the module schema
+      files: ["*.tmdl"]
+      pattern: '(schemaName:\s*)dbo\b'
+      replace: '\1{schema}'
+    - name: pipeline Lakehouse table datasets use the module schema
+      files: ["*.DataPipeline/pipeline-content.json"]
+      pattern: '(?P<head>"type":\s*"LakehouseTable",\s*"schema":\s*\[\],\s*"typeProperties":\s*\{[ \t]*\n)(?P<indent>[ \t]*)(?P<table>"table":)'
+      replace: '\g<head>\g<indent>"schema": "{schema}",\n\g<indent>\g<table>'
+
+    # Fixes FOS applies on top of the upstream report. Each pattern simply stops matching once upstream fixes the same problem.
+    - name: "fix: the Support page buttons target a page that does not exist upstream"
+      files: ["visual.json"]
+      pattern: "'7107a9b2e157c88a447e'"
+      replace: "'889c84f1fca231fae424'"
+    - name: "display name: 'Cost Analysis' (two words) in the update link label"
+      files: ["visual.json"]
+      pattern: 'Link: How to update FCA'
+      replace: 'Link: How to update Cost Analysis'
+    # Upstream commit 686ac91f ("Bug 699, 674, 691 and 692") left the window used to test the fix (16 to 14 months ago)
+    # as the default of the incremental load. FOS keeps the incremental default: the last two months.
+    - name: "fix: reservation notebooks keep the incremental window of the last two months"
+      files: ["02_Load_Reservation.Notebook/*", "02_Load_Reservation_Fabric.Notebook/*", "02_Load_DimReservation.Notebook/*"]
+      pattern: 'fromMonth = -16\b'
+      replace: 'fromMonth = -2'
+    - name: "fix: reservation notebooks keep the incremental window of the last two months (end)"
+      files: ["02_Load_Reservation.Notebook/*", "02_Load_Reservation_Fabric.Notebook/*", "02_Load_DimReservation.Notebook/*"]
+      pattern: 'toMonth = -14\b'
+      replace: 'toMonth = -1'
+
+  notebook:
+    # Cleaning done by cicd/export_module.py when it exports the notebooks, applied here for parity.
+    clean_cells: true
+    # Delta paths such as "Tables/focus" live below Tables/<schema>/ in the schema enabled Lakehouse.
+    delta_path_schema: true
+    # First line of the first code cell that does not start with a magic command.
+    use_schema: true
+    # Notebooks that create the schema (instead of only selecting it).
+    create_schema_notebooks:
+      - Init_FCA_Lakehouse_Tables.Notebook
+    attach_lakehouse: true
+
+  platform:
+    # Keep the logicalId already used by FOS when the item exists (the id is arbitrary and only identifies the item in the repository).
+    preserve_logical_id: true
+
+# Deliberate deviations of FOS files from the adapted upstream files, kept on every sync.
+# `sync_upstream.py verify` (and tests/test_upstream_sync.py) fails for any other difference, so FOS cannot drift silently.
+# Deviations that are mechanical belong in adapt.rules instead (see the "fix:" rules above).
+customizations:
+  - path: src/modules/cost-analysis/03_Optimization.Notebook/notebook-content.ipynb
+    reason: >-
+      Maintenance notebook of FOS: prints the table it optimizes and ends with the last statement
+      (the empty trailing cell of the upstream notebook is removed).
+  - path: src/modules/cost-analysis/Cost_Analysis_Core_Report.Report/definition/pages/38d072fd0cf87e1510b1/visuals/66ce61b2d778acf501c8/visual.json
+    reason: Visual position rounded to whole pixels when the report was last edited in the FOS workspace.

@@ -1,0 +1,170 @@
+/// Billing entity: an Azure Fabric capacity (the resource of the Azure cost) with its FUAM capacity, or a FUAM capacity that has no Azure cost (trial, Power BI Premium, Embedded, ambiguous name).
+table capacity
+	lineageTag: e469c6de-e461-56d1-ac4a-3cf00ce60e36
+	sourceLineageTag: [allocation].[dim_capacity]
+
+	/// R:<resource key> for an Azure resource, C:<capacity id> for a FUAM capacity without Azure resource.
+	column CapacityKey
+		dataType: string
+		isHidden
+		lineageTag: 5fa7fc69-d410-575d-9933-7b6d73a6878c
+		sourceLineageTag: CapacityKey
+		summarizeBy: none
+		sourceColumn: CapacityKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column CapacityName
+		dataType: string
+		lineageTag: 204b863b-34ed-5566-9448-cfaf1d4f2921
+		sourceLineageTag: CapacityName
+		summarizeBy: none
+		sourceColumn: CapacityName
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Capacity id of FUAM (one of them when several FUAM capacities share the Azure resource).
+	column CapacityId
+		dataType: string
+		lineageTag: 73d4e195-db17-54a3-be0a-f318df3d10f5
+		sourceLineageTag: CapacityId
+		summarizeBy: none
+		sourceColumn: CapacityId
+
+		annotation SummarizationSetBy = Automatic
+
+	column FuamCapacityCount
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 9c2129d6-796f-5706-87cb-f4d2753a0b67
+		sourceLineageTag: FuamCapacityCount
+		summarizeBy: none
+		sourceColumn: FuamCapacityCount
+
+		annotation SummarizationSetBy = Automatic
+
+	column Sku
+		dataType: string
+		lineageTag: 0bbf7fb4-df29-5f7b-b9ac-e5038eb89671
+		sourceLineageTag: Sku
+		summarizeBy: none
+		sourceColumn: Sku
+
+		annotation SummarizationSetBy = Automatic
+
+	column Region
+		dataType: string
+		lineageTag: 9bb14751-0ef7-5465-af0e-0b35f4f2a475
+		sourceLineageTag: Region
+		summarizeBy: none
+		sourceColumn: Region
+
+		annotation SummarizationSetBy = Automatic
+
+	column State
+		dataType: string
+		lineageTag: bb766f5f-7ac1-5db5-941f-97aeb77af341
+		sourceLineageTag: State
+		summarizeBy: none
+		sourceColumn: State
+
+		annotation SummarizationSetBy = Automatic
+
+	column IsDeleted
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: ecd21eae-c5ea-5a95-a0a2-e96de66de0ba
+		sourceLineageTag: IsDeleted
+		summarizeBy: none
+		sourceColumn: IsDeleted
+
+		annotation SummarizationSetBy = Automatic
+
+	column ResourceKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8e54aa14-4229-5bc2-a335-13354d43ff9b
+		sourceLineageTag: ResourceKey
+		summarizeBy: none
+		sourceColumn: ResourceKey
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Azure resource id of the capacity.
+	column ResourceId
+		dataType: string
+		lineageTag: 6422a604-effc-56d7-87b2-ecab9cac10cd
+		sourceLineageTag: ResourceId
+		summarizeBy: none
+		sourceColumn: ResourceId
+
+		annotation SummarizationSetBy = Automatic
+
+	column ResourceName
+		dataType: string
+		lineageTag: c64b0832-6ed7-5a4f-ac55-8272297360a4
+		sourceLineageTag: ResourceName
+		summarizeBy: none
+		sourceColumn: ResourceName
+
+		annotation SummarizationSetBy = Automatic
+
+	column SubscriptionKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e955dd69-11a4-5e58-8c16-7743d0d8ba9c
+		sourceLineageTag: SubscriptionKey
+		summarizeBy: none
+		sourceColumn: SubscriptionKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column SubscriptionName
+		dataType: string
+		lineageTag: 5e957339-2b1b-55bd-9a72-49352697b0c5
+		sourceLineageTag: SubscriptionName
+		summarizeBy: none
+		sourceColumn: SubscriptionName
+
+		annotation SummarizationSetBy = Automatic
+
+	/// MATCHED: FUAM capacity and Azure resource found. FCA_ONLY: cost without FUAM capacity. NO_COST_SOURCE: FUAM capacity without Azure resource. AMBIGUOUS: several Azure resources have the name. OVERRIDE_INVALID: the override of config_capacity_map_override cannot be applied. NOT_A_CAPACITY: cost of another resource.
+	column MatchStatus
+		dataType: string
+		lineageTag: 64fa8847-20e5-5d04-805f-58d3caf223d3
+		sourceLineageTag: MatchStatus
+		summarizeBy: none
+		sourceColumn: MatchStatus
+
+		annotation SummarizationSetBy = Automatic
+
+	/// How the FUAM capacity was matched to the Azure resource: NAME, NAME_AND_REGION or OVERRIDE.
+	column MatchMethod
+		dataType: string
+		lineageTag: 88dda9e6-bc2f-54f9-af29-223d5acd1fe1
+		sourceLineageTag: MatchMethod
+		summarizeBy: none
+		sourceColumn: MatchMethod
+
+		annotation SummarizationSetBy = Automatic
+
+	column Note
+		dataType: string
+		lineageTag: 732624d8-78c9-5aa1-ac91-5293d3efef8c
+		sourceLineageTag: Note
+		summarizeBy: none
+		sourceColumn: Note
+
+		annotation SummarizationSetBy = Automatic
+
+	partition capacity = entity
+		mode: directLake
+		source
+			entityName: dim_capacity
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

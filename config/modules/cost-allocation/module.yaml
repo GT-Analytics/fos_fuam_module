@@ -1,0 +1,11 @@
+schema_version: 1
+id: cost-allocation
+display_name: Fabric Cost Allocation
+version: 2026.11.1
+dependencies:
+  - admin-monitoring
+  - cost-analysis
+
+shared_resources:
+  uses:
+    - FOS_Lakehouse.Lakehouse

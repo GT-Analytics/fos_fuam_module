@@ -116,6 +116,7 @@ The FOS solution accelerator template **is not an official Microsoft service**.
 
 ##### Some other Fabric Toolbox assets
 - [Module - Fabric Cost Analysis](docs/modules/cost-analysis/README.md)
+- [Module - Fabric Cost Allocation (optional)](docs/modules/cost-allocation/README.md)
 - [Overview - Fabric Spark Monitoring](/monitoring/fabric-spark-monitoring/README.md)
 - [Overview - Fabric Workspace Monitoring report templates](/monitoring/workspace-monitoring-dashboards/README.md)
 - [Overview - Semantic Model MCP Server](https://github.com/microsoft/fabric-toolbox/tree/main/tools/SemanticModelMCPServer)

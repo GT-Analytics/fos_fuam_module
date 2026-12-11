@@ -1,0 +1,23 @@
+/// Billing currencies of the facts. Filter by currency with this table: it filters both fact tables. Amounts are never added up across currencies.
+table currency
+	lineageTag: 8a251cfb-9702-52b7-9de7-7fb3e162b27c
+	sourceLineageTag: [allocation].[dim_currency]
+
+	/// Billing currency of the Azure cost. (none) is the currency of consumption that has no cost: it carries no amount.
+	column BillingCurrency
+		dataType: string
+		lineageTag: f329633d-d84b-50f0-9c02-a7ac965594c1
+		sourceLineageTag: BillingCurrency
+		summarizeBy: none
+		sourceColumn: BillingCurrency
+
+		annotation SummarizationSetBy = Automatic
+
+	partition currency = entity
+		mode: directLake
+		source
+			entityName: dim_currency
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

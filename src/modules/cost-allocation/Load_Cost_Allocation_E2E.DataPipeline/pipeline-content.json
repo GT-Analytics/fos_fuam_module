@@ -1,0 +1,60 @@
+{
+    "properties": {
+        "activities": [
+            {
+                "name": "Load Cost Allocation",
+                "type": "TridentNotebook",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "e74a925f-a0d9-397a-aec4-5f832281900e",
+                    "workspaceId": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38",
+                    "parameters": {
+                        "reload_days": {
+                            "value": {
+                                "value": "@pipeline().parameters.reload_days",
+                                "type": "Expression"
+                            },
+                            "type": "int"
+                        },
+                        "display_data": {
+                            "value": {
+                                "value": "@pipeline().parameters.display_data",
+                                "type": "Expression"
+                            },
+                            "type": "bool"
+                        },
+                        "fail_on_error": {
+                            "value": {
+                                "value": "@pipeline().parameters.fail_on_error",
+                                "type": "Expression"
+                            },
+                            "type": "bool"
+                        }
+                    },
+                    "sessionTag": "fos"
+                }
+            }
+        ],
+        "parameters": {
+            "reload_days": {
+                "type": "int",
+                "defaultValue": 45
+            },
+            "display_data": {
+                "type": "bool",
+                "defaultValue": false
+            },
+            "fail_on_error": {
+                "type": "bool",
+                "defaultValue": true
+            }
+        }
+    }
+}
