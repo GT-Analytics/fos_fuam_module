@@ -40,6 +40,7 @@ Look at the result in the pipeline output, or in `allocation.validation_results`
 
 * No ERROR check may fail. If one does, the run fails and the cause is in the notebook output.
 * Read the WARN checks. They tell what could not be allocated ([troubleshooting](#troubleshooting)).
+* **Refresh `Cost_Allocation_SM`** (Direct Lake needs to be re-framed to see the tables the load wrote; `Load_Cost_Allocation_E2E` only runs the notebook, it does not refresh the model). A report that still shows the figures of the previous load, or no data after the first run, needs this refresh.
 
 ## 3. Configure (optional but recommended)
 

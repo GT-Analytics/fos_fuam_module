@@ -38,9 +38,11 @@ class Row:
 
 
 class FakeDataFrame:
-    def __init__(self, columns, rows):
+    def __init__(self, columns, rows, spark=None, statement=None):
         self.columns = list(columns)
         self._rows = list(rows)
+        self._spark = spark
+        self._statement = statement
 
     def collect(self):
         return [Row(self.columns, row) for row in self._rows]
@@ -50,6 +52,12 @@ class FakeDataFrame:
 
     def limit(self, count):
         return FakeDataFrame(self.columns, self._rows[:count])
+
+    def createOrReplaceTempView(self, name):
+        """Spark registers the plan of the DataFrame; here the view is created over the statement that produced it."""
+        if self._statement is None:
+            raise NotImplementedError("only a DataFrame that comes from spark.sql(...) can become a view")
+        self._spark.sql(f"CREATE OR REPLACE TEMP VIEW {name} AS {self._statement}")
 
 
 class FakeSpark:
@@ -72,7 +80,7 @@ class FakeSpark:
         cursor = self.connection.execute(translated)
         if cursor.description is None:
             return FakeDataFrame([], [])
-        return FakeDataFrame([d[0] for d in cursor.description], cursor.fetchall())
+        return FakeDataFrame([d[0] for d in cursor.description], cursor.fetchall(), self, translated)
 
     def table(self, name):
         return self.sql(f"SELECT * FROM {name}")

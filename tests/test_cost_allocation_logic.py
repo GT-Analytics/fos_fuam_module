@@ -84,6 +84,8 @@ WS2 = "22222222-2222-4222-8222-222222222222"
 WS3 = "33333333-3333-4333-8333-333333333333"
 D1, D2, D3 = 20260101, 20260102, 20260103
 TODAY = datetime.date(2026, 1, 10)
+# the ARM type of a Fabric capacity; the Cost Analysis data holds the FOCUS display name "Fabric Capacity" in ResourceType instead
+FABRIC_ARM_TYPE = "microsoft.fabric/capacities"
 # The cell that validates the facts. A test runs the notebook up to this cell, changes the facts and runs the rest.
 BEFORE_VALIDATION = "CHECKS = ["
 
@@ -132,9 +134,13 @@ class AllocationWorld:
         )
 
     # ---- FCA side
-    def azure_capacity(self, resource_key, name, region_id="westeurope", resource_type="microsoft.fabric/capacities", group="rg"):
+    def azure_capacity(self, resource_key, name, region_id="westeurope", resource_type=FABRIC_ARM_TYPE, group="rg", focus_type="Fabric Capacity"):
+        """An Azure resource of the cost data. focus_type is what the column ResourceType holds for a Fabric capacity:
+        the FOCUS display name `Fabric Capacity` (what the real Cost Analysis data has), the ARM type, or nothing.
+        The resource id is always an ARM path; a resource of another provider keeps its own type."""
         resource_id = f"/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/{group}/providers/{resource_type}/{name}"
-        self.con.execute("INSERT INTO cost.resources VALUES (?, ?, ?, ?, ?)", [resource_key, resource_id, name, resource_type, region_id])
+        stored_type = focus_type if resource_type == FABRIC_ARM_TYPE else resource_type
+        self.con.execute("INSERT INTO cost.resources VALUES (?, ?, ?, ?, ?)", [resource_key, resource_id, name, stored_type, region_id])
         return resource_id
 
     def subscription(self, key, name):
@@ -173,11 +179,11 @@ class AllocationWorld:
         return {r["CheckName"]: r for r in self.rows("SELECT * FROM allocation.validation_results")}
 
 
-def shared_capacity_world():
+def shared_capacity_world(focus_type="Fabric Capacity"):
     """One capacity, two workspaces, three items, one day: the reference scenario."""
     world = AllocationWorld()
     world.fuam_capacity(CAP_A, "cap-a")
-    world.azure_capacity(10, "cap-a")
+    world.azure_capacity(10, "cap-a", focus_type=focus_type)
     world.subscription(1, "Subscription A")
     world.workspace(WS1, "Finance")
     world.workspace(WS2, "Sales")
@@ -695,6 +701,16 @@ class HardeningTests(unittest.TestCase):
 
     def allocated(self, world):
         return float(world.scalar("SELECT COALESCE(SUM(AllocatedCost), 0) FROM allocation.fact_item_allocation_daily"))
+
+    def test_a_capacity_is_recognized_whatever_the_resource_type_column_holds(self):
+        # First run on real Cost Analysis data: ResourceType holds the FOCUS display name "Fabric Capacity", not the ARM type,
+        # so no capacity was recognized and nothing was allocated. The ARM resource id is an independent way to tell.
+        for focus_type in ("Fabric Capacity", "FABRIC CAPACITY", "microsoft.fabric/capacities", None, ""):
+            with self.subTest(resource_type=focus_type):
+                world = shared_capacity_world(focus_type=focus_type)
+                world.load()
+                self.assertEqual(world.scalar("SELECT MatchStatus FROM allocation.dim_capacity WHERE CapacityKey = 'R:10'"), "MATCHED")
+                approx(self, self.allocated(world), 100)
 
     def tampered_run(self, world, tamper, **options):
         """Run the load up to the validation, change the facts or the dimensions, then validate."""
@@ -1336,6 +1352,13 @@ class SourceContractTests(unittest.TestCase):
         # view built on it fails with REQUIRES_SINGLE_PART_NAMESPACE (seen on the first run in Fabric). <schema>.<table> works
         # in both cases, so the tables of another schema are read as <schema>.<table>.
         self.assertEqual(re.findall(r"\bFOS_Lakehouse\.\w+\.\w+", self.notebook_code()), [])
+
+    def test_the_notebooks_register_their_views_from_dataframes(self):
+        # In Fabric (Spark 4.1) a temporary view created by SQL text fails as soon as it is used when its text names a
+        # schema-qualified table (a base64 decoding error inside the analyzer, seen on the second run in Fabric). A view
+        # registered from a DataFrame keeps the plan that was resolved once and works.
+        self.assertEqual(re.findall(r"CREATE\s+(?:OR\s+REPLACE\s+)?(?:GLOBAL\s+)?TEMP(?:ORARY)?\s+VIEW", self.notebook_code(), re.IGNORECASE), [])
+        self.assertGreater(self.notebook_code().count(".createOrReplaceTempView("), 0)
 
     @staticmethod
     def notebook_code():

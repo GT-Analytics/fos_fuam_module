@@ -157,3 +157,7 @@ customizations:
       (the empty trailing cell of the upstream notebook is removed).
   - path: src/modules/cost-analysis/Cost_Analysis_Core_Report.Report/definition/pages/38d072fd0cf87e1510b1/visuals/66ce61b2d778acf501c8/visual.json
     reason: Visual position rounded to whole pixels when the report was last edited in the FOS workspace.
+  - path: src/modules/cost-analysis/01_Load_Cost_AnalysisVersion.Notebook/notebook-content.ipynb
+    reason: >-
+      This fork reads the version file of the module from its own repository (Pulsweb/FOS_FCA) instead of the
+      GT-Analytics/fos_release repository. Keep this URL on every sync.

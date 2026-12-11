@@ -116,7 +116,7 @@ Method A is the default because it is the only one that can be explained in one 
 | Cost on a day without consumption data | Stays unallocated (`NO_CONSUMPTION`), warning `COST_WITHOUT_CONSUMPTION_DATA` |
 | Consumption on a day without cost (not exported yet, trial capacity) or whose cost is only in pools that the policy does not allocate | Items are listed with `AllocatedCost = 0` and `CostStatus` `NO_COST`, `UNMAPPED_CAPACITY` or `NO_ALLOCATABLE_COST`, information `CONSUMPTION_WITHOUT_COST` |
 | Azure capacity that FUAM does not monitor | `MatchStatus = FCA_ONLY`, cost not allocated (`UNMAPPED_CAPACITY`), warning |
-| Azure resource that is not a capacity (reservation, ...) | `NOT_A_CAPACITY`, cost not allocated (`NON_CAPACITY_RESOURCE`) |
+| Azure resource that is not a capacity (reservation, ...) | `NOT_A_CAPACITY`, cost not allocated (`NON_CAPACITY_RESOURCE`). A resource is a Fabric capacity when its `ResourceType` is the FOCUS display name `Fabric Capacity` (what the Cost Analysis data holds), or the ARM type `microsoft.fabric/capacities`, or when its resource id is an ARM id of that provider |
 | Capacity deleted and created again with the same name | One billing entity, several FUAM ids (`FuamCapacityCount`) |
 | Workspace moved from one capacity to another | The cost follows the consumption day by day |
 | Consumption the metrics cannot attribute to a workspace | Workspace `(unattributed)`, so it never inflates the share of known workspaces; warning |
