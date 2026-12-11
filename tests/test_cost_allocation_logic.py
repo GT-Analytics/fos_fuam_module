@@ -97,7 +97,9 @@ class AllocationWorld:
 
     def __init__(self):
         self.con = duckdb.connect()
-        # the lakehouse is a catalog: both FOS_Lakehouse.<schema>.<table> and <schema>.<table> resolve, as in Fabric
+        # the lakehouse is a catalog, so DuckDB resolves <schema>.<table> like Fabric does in every context; Fabric also
+        # resolves FOS_Lakehouse.<schema>.<table> in a statement, but not inside an expanded view: the notebooks avoid it
+        # (test_the_notebooks_never_use_a_three_part_table_name)
         self.con.execute("ATTACH ':memory:' AS FOS_Lakehouse")
         self.con.execute("USE FOS_Lakehouse")
         self.spark = FakeSpark(self.con)
@@ -1325,16 +1327,24 @@ class SourceContractTests(unittest.TestCase):
                     self.assertIn(column, real[name])
 
     def test_the_module_only_reads_the_declared_source_tables(self):
-        source = "\n".join(
+        source = self.notebook_code()
+        referenced = set(re.findall(r"\b(?:FROM|JOIN)\s+((?:adm|cost|capacity_metrics)\.\w+)", source))
+        self.assertEqual(referenced, set(SOURCE_TABLES))
+
+    def test_the_notebooks_never_use_a_three_part_table_name(self):
+        # Fabric resolves FOS_Lakehouse.<schema>.<table> in a statement, but a later statement that expands a temporary
+        # view built on it fails with REQUIRES_SINGLE_PART_NAMESPACE (seen on the first run in Fabric). <schema>.<table> works
+        # in both cases, so the tables of another schema are read as <schema>.<table>.
+        self.assertEqual(re.findall(r"\bFOS_Lakehouse\.\w+\.\w+", self.notebook_code()), [])
+
+    @staticmethod
+    def notebook_code():
+        return "\n".join(
             "".join(cell["source"])
             for path in (INIT_NOTEBOOK, LOAD_NOTEBOOK)
             for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]
             if cell["cell_type"] == "code"
         )
-        referenced = set(re.findall(r"\b(?:FROM|JOIN)\s+FOS_Lakehouse\.((?:adm|cost|capacity_metrics)\.\w+)", source))
-        self.assertEqual(referenced, set(SOURCE_TABLES))
-        # FOS convention: the tables of another schema are always qualified with the lakehouse
-        self.assertEqual(re.findall(r"\b(?:FROM|JOIN)\s+(?:adm|cost|capacity_metrics)\.\w+", source), [])
 
 
 if __name__ == "__main__":

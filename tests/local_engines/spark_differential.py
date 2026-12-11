@@ -7,8 +7,8 @@ same rows on Spark and Delta, the engines of Fabric Runtime 1.3.
 For every synthetic world of tests/test_cost_allocation_logic.py:
 
 * the source tables are created on both engines with the same rows, and every later write of the test goes to both;
-* the Init and the Load notebooks run on both (NotebookRunner gets the real `spark` session instead of FakeSpark; the only
-  rewrite is that the prefix `FOS_Lakehouse.` is removed, a local Spark has one catalog);
+* the Init and the Load notebooks run on both (NotebookRunner gets the real `spark` session instead of FakeSpark; the SQL of
+  the notebooks is not rewritten);
 * after every run, every table of the schema `allocation` is compared row by row (amounts with a tolerance, timestamps and run
   ids ignored), together with the JSON summary that the notebook returns.
 
@@ -108,20 +108,16 @@ def render(sql, params):
 
 
 class SparkAdapter:
-    """What the notebooks see as `spark`: the real session, without the lakehouse prefix of the table names."""
+    """What the notebooks see as `spark`: the real session."""
 
     def __init__(self, session):
         self.session = session
 
-    @staticmethod
-    def rewrite(statement):
-        return re.sub(r"\bFOS_Lakehouse\.", "", statement)
-
     def sql(self, statement):
-        return self.session.sql(self.rewrite(statement))
+        return self.session.sql(statement)
 
     def table(self, name):
-        return self.session.table(self.rewrite(name))
+        return self.session.table(name)
 
 
 class MirrorConnection:

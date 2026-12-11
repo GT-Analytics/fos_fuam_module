@@ -138,7 +138,7 @@ The Spark and DAX runs are local steps: they need Spark with Java, or Power BI D
 
 ## Spark and Delta run
 
-The same notebooks were run on a local Spark 3.5.3 with Delta 3.2.1 (the engines of Fabric Runtime 1.3) and compared with DuckDB. For every world the source tables are created on both engines with the same rows and the two notebooks run on both; `NotebookRunner` is given the real `spark` session instead of `FakeSpark`, and the only rewrite is that the prefix `FOS_Lakehouse.` is removed (a local Spark has one catalog). After every run **every table of the schema `allocation`** is compared row by row (amounts with the tolerance of the checks; timestamps and run ids are ignored), together with the JSON summary of the run. The tools are in [`tests/local_engines`](../../../tests/local_engines/README.md).
+The same notebooks were run on a local Spark 3.5.3 with Delta 3.2.1 (the engines of Fabric Runtime 1.3) and compared with DuckDB. For every world the source tables are created on both engines with the same rows and the two notebooks run on both; `NotebookRunner` is given the real `spark` session instead of `FakeSpark`, and the SQL of the notebooks is not rewritten. (The first version of the notebook read other schemas as `FOS_Lakehouse.<schema>.<table>` and this harness removed that prefix; the notebook now uses `<schema>.<table>`, which is identical apart from the prefix, see [Deployment to a test workspace](#deployment-to-a-test-workspace).) After every run **every table of the schema `allocation`** is compared row by row (amounts with the tolerance of the checks; timestamps and run ids are ignored), together with the JSON summary of the run. The tools are in [`tests/local_engines`](../../../tests/local_engines/README.md).
 
 | Worlds that ran on Spark | Result |
 |---|---|
@@ -158,7 +158,7 @@ That is 14 worlds: the reference world, 11 scenario tests of `tests/test_cost_al
 
 What this shows: the constructs that DuckDB and Spark could treat differently (the full outer joins of the reconciliations and of the comparison with the sources, the scalar subquery with `COALESCE` and a `TIMESTAMP` literal in the `WHERE` of the run log query, `UPDATE ... now()`, `GREATEST`, `ROW_NUMBER` ordered by `COALESCE`, `ALTER TABLE ... ADD COLUMNS`, temporary views, `DELETE` and `INSERT` on Delta tables) run unchanged on Spark and Delta and give the same rows.
 
-What it does not show: the Fabric runtime itself (resolution of `FOS_Lakehouse.<schema>.<table>`, schema-enabled lakehouses, V-Order), volume and performance, and concurrent sessions. A local Spark takes about two minutes for one load of these tiny tables, mostly the Delta commits.
+What it does not show: the Fabric runtime itself (name resolution, as the first Fabric run showed, schema-enabled lakehouses, V-Order), volume and performance, and concurrent sessions. A local Spark takes about two minutes for one load of these tiny tables, mostly the Delta commits.
 
 ## Semantic model with the Tabular Object Model
 
@@ -223,7 +223,7 @@ The reviewer also noted that neither Spark nor DAX had been executed. Both were 
 ## What is not covered
 
 * **Power BI and Direct Lake.** The DAX was executed on an Import copy of the model with synthetic data (see above), and format strings were evaluated with `FORMAT`. The deployed Direct Lake model was only queried on **empty tables** (see [Deployment to a test workspace](#deployment-to-a-test-workspace)). The way a visual applies a dynamic format string, row level security and the performance of the measures on real volumes were not observed. Use the [checklist](#validate-on-real-data-after-deployment).
-* **The Fabric Spark runtime.** The SQL ran on Spark 3.5 with Delta 3.2 on a local machine. In Fabric only the **Init** notebook ran (it creates the tables, see below). The **Load** notebook has not run in Fabric: its source tables (`cost.focus_fabric`, `cost.meters`, `cost.resources`, `cost.subscriptions`) do not exist until the Cost Analysis load has run. Resolution of `FOS_Lakehouse.<schema>.<table>` names in the Load, volume and concurrency were not observed. The first run with data will show any difference.
+* **The Fabric Spark runtime.** The SQL ran on Spark 3.5 with Delta 3.2 on a local machine. In Fabric the **Init** notebook ran (it creates the tables, see below) and the **Load** notebook was started once by hand: it stopped at the first statement that expands a temporary view, because the notebook read other schemas as `FOS_Lakehouse.<schema>.<table>` (fixed, see below). The cells after that point have not been observed in Fabric yet, nor has volume or concurrency. The next run will show any further difference.
 * **No real data.** The meaning of `TotalCUs` (billable and non-billable operations), the time zone of the two sources and the exact Azure meter names in a real export could not be verified. See the assumptions in [Methodology](Methodology.md#assumptions-and-limitations).
 * **Deployment: partly covered.** The module was deployed once to a test workspace (below). The pipelines were not run, and the connections that the pipelines use need credentials that were not set up by this deployment.
 * **Direct Lake behaviour and performance** at scale, including fallback to DirectQuery, were not observed.
@@ -239,8 +239,9 @@ The three modules were deployed with the airgapped deployment script (`cicd/rele
 | `Init_Cost_Allocation_Lakehouse_Tables` (post-deployment job) | Completed; the 15 tables of the schema `allocation` exist in the lakehouse |
 | Semantic model | The placeholder SQL endpoint was replaced by the one of the workspace. DAX queries ran on the deployed model and its measures evaluated (blank values and `Not comparable` on empty tables) |
 | `Init_FOS_Lakehouse_Tables` (Admin Monitoring, not part of this module) | **Failed on the first run**, completed after a one-word fix: its column check compared the schema name `admin` where the schema is `adm`. It only fails when `semantic-link-labs` (installed without a version) returns a `Schema Name` column, which version 0.19.0 does. The notebook is fixed in this repository |
+| `Load_Cost_Allocation`, started by hand in the Fabric notebook editor | **Failed at the first view that uses another view**, with `REQUIRES_SINGLE_PART_NAMESPACE ... got FOS_Lakehouse.adm`. The notebook read the source tables as `FOS_Lakehouse.<schema>.<table>`. Fabric accepts that form in a statement (the first view was created) but not when a later statement expands the view. DuckDB and the local Spark run could not show it (DuckDB treats the lakehouse as a catalog; the Spark harness removed the prefix). The notebook now reads `<schema>.<table>`, a test forbids the three-part form, and the new notebook is identical to the old one apart from that prefix, so the 14 Spark worlds still apply to it |
 
-Not done: running `Load_Cost_Allocation` or the pipelines. They need the Admin Monitoring and Cost Analysis data (see the [checklist](#validate-on-real-data-after-deployment)).
+Not done: running the pipelines, and a complete run of `Load_Cost_Allocation` in Fabric (see above). They need the Admin Monitoring and Cost Analysis data (see the [checklist](#validate-on-real-data-after-deployment)).
 
 ## Validate on real data after deployment
 

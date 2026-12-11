@@ -19,7 +19,7 @@ The chosen design is **curated Delta tables plus a Direct Lake model**. Views we
 
 * **Independent.** The module reads `adm`, `capacity_metrics` and `cost` and writes only to `allocation`. A test checks that the notebooks never write to another schema. Installing the module changes no existing item of Admin Monitoring or Cost Analysis.
 * **Optional.** `enabled: false` in `config/release.yaml`: it is not part of `all`. Selecting it adds its two dependencies.
-* **Same conventions as FOS.** Module folders, deterministic item ids (`uuid3(NAMESPACE_DNS, "FOS" + name)`), schema-enabled `FOS_Lakehouse`, schema created by the initialization notebook, post-deployment job, tables of other schemas read as `FOS_Lakehouse.<schema>.<table>`, Direct Lake partitions with `schemaName`.
+* **Same conventions as FOS.** Module folders, deterministic item ids (`uuid3(NAMESPACE_DNS, "FOS" + name)`), schema-enabled `FOS_Lakehouse`, schema created by the initialization notebook, post-deployment job, tables of other schemas read as `<schema>.<table>` (never `FOS_Lakehouse.<schema>.<table>`: Fabric fails when a temporary view built on a three-part name is expanded), Direct Lake partitions with `schemaName`.
 * **Nothing hard-coded.** No tenant, capacity, workspace or customer identifier in the notebooks, pipeline or model. Business assignments live in `config_*` tables.
 * **Safe to rerun.** The initialization never overwrites settings, the load is idempotent.
 
