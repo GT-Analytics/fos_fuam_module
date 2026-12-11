@@ -18,6 +18,10 @@ for Fabric Unified Admin Monitoring solution accelerator.
     - Allocated cost is a calculation, not an Azure bill; the part that cannot be allocated stays visible and is reconciled with the Azure cost
     - Documentation: [Fabric Cost Allocation](../docs/modules/cost-allocation/README.md)
 
+### ✅ Fixes
+
+- **Admin Monitoring**: `Init_FOS_Lakehouse_Tables` no longer fails when `semantic-link-labs` returns a `Schema Name` column (version 0.19.0 does). The "add missing columns" cell compared against the schema `admin` instead of `adm`, so it tried to alter tables in a schema that does not exist. A fresh deployment was affected (the job ended `Failed` after the tables had been created); an existing deployment gets the fix when the notebook is updated
+
 --------------------------
 ## 📦 2026.6.1
 

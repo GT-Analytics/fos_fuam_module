@@ -1,8 +1,8 @@
 # Validation of the Cost Allocation module
 
-What was tested, how, with which result, and what was **not** covered. Everything below was done **offline**: nothing was deployed to Fabric and no real tenant data was used. All test data is synthetic.
+What was tested, how, with which result, and what was **not** covered. No real tenant data was used: the test data is synthetic, and the one deployment to Fabric described below ran on empty tables.
 
-Statuses: **Tested** (executed here, result below), **Checked** (structure verified, not executed), **Not covered** (could not be done offline, see [What is not covered](#what-is-not-covered)).
+Statuses: **Tested** (executed here, result below), **Checked** (structure verified, not executed), **Not covered** (could not be done, see [What is not covered](#what-is-not-covered)). The tests, the Spark run and the DAX run used **synthetic data only**; one deployment to a test workspace followed, see [Deployment to a test workspace](#deployment-to-a-test-workspace).
 
 ## Summary
 
@@ -15,7 +15,7 @@ Statuses: **Tested** (executed here, result below), **Checked** (structure verif
 | Shared FOS infrastructure | Existing and extended tests: schema ownership, composition (default release excludes the module, a selection adds its dependencies) | **Tested** |
 | Semantic model structure | TMDL folder loaded with the Tabular Object Model: 10 tables, 9 relationships, 39 measures (7 hidden helpers), 1 hierarchy | **Checked** (local step, see [below](#semantic-model-with-the-tabular-object-model)) |
 | DAX evaluation | The model is loaded with the synthetic tables into a local Analysis Services engine (the one of Power BI Desktop) and the measures are evaluated in single-currency and multi-currency tenants | **Tested locally** (see [below](#dax-evaluation-on-a-local-engine)) |
-| Fabric deployment, Direct Lake, real data | None available offline | **Not covered** |
+| Fabric deployment | One deployment to a test workspace on an F16 capacity; the Init notebook ran and the deployed model was queried | **Tested, partly** (see [below](#deployment-to-a-test-workspace)): Load, pipelines, real data, Direct Lake on data **not covered** |
 | Independent review | Two read-only reviews of the notebooks, the model, the wiring, the documentation and the tests by a second reviewer | **Done**, findings fixed (see [below](#independent-review)) |
 
 Full suite of the repository at the time of writing: **150 tests, all passed** (`python -m unittest discover -s tests -p "test_*.py"`, Python 3.13, DuckDB 2.0.1). 96 of them belong to this module (79 + 17). `python cicd/release/compose_release.py` passes for the default release and with `--module cost-allocation`.
@@ -222,12 +222,25 @@ The reviewer also noted that neither Spark nor DAX had been executed. Both were 
 
 ## What is not covered
 
-* **Power BI and Direct Lake.** The DAX was executed on an Import copy of the model with synthetic data (see above), and format strings were evaluated with `FORMAT`. The Direct Lake model itself, the way a visual applies a dynamic format string, row level security and the performance of the measures on real volumes were not observed. Use the [checklist](#validate-on-real-data-after-deployment).
-* **The Fabric Spark runtime.** The SQL ran on Spark 3.5 with Delta 3.2 on a local machine. The resolution of `FOS_Lakehouse.<schema>.<table>` names, schema-enabled lakehouses, volume and concurrency in Fabric were not observed. The first run in Fabric will show any difference.
+* **Power BI and Direct Lake.** The DAX was executed on an Import copy of the model with synthetic data (see above), and format strings were evaluated with `FORMAT`. The deployed Direct Lake model was only queried on **empty tables** (see [Deployment to a test workspace](#deployment-to-a-test-workspace)). The way a visual applies a dynamic format string, row level security and the performance of the measures on real volumes were not observed. Use the [checklist](#validate-on-real-data-after-deployment).
+* **The Fabric Spark runtime.** The SQL ran on Spark 3.5 with Delta 3.2 on a local machine. In Fabric only the **Init** notebook ran (it creates the tables, see below). The **Load** notebook has not run in Fabric: its source tables (`cost.focus_fabric`, `cost.meters`, `cost.resources`, `cost.subscriptions`) do not exist until the Cost Analysis load has run. Resolution of `FOS_Lakehouse.<schema>.<table>` names in the Load, volume and concurrency were not observed. The first run with data will show any difference.
 * **No real data.** The meaning of `TotalCUs` (billable and non-billable operations), the time zone of the two sources and the exact Azure meter names in a real export could not be verified. See the assumptions in [Methodology](Methodology.md#assumptions-and-limitations).
-* **No deployment.** The wiring (`deployment_config`, order, schema, post-deployment job, connection replacement, composition) is covered by tests against the deployment script and the composer, but the deployment itself was not run.
+* **Deployment: partly covered.** The module was deployed once to a test workspace (below). The pipelines were not run, and the connections that the pipelines use need credentials that were not set up by this deployment.
 * **Direct Lake behaviour and performance** at scale, including fallback to DirectQuery, were not observed.
 * **No report** is shipped.
+
+## Deployment to a test workspace
+
+The three modules were deployed with the airgapped deployment script (`cicd/release/deploy_fos.py`, `FOS_MODULE_IDS=admin-monitoring,cost-analysis,cost-allocation`) into a **new** workspace on an F16 capacity of a test tenant. Nothing else in that tenant was changed.
+
+| Check | Result |
+|---|---|
+| Items | All 74 source items of the composed release were created, the Cost Allocation items in the folders `Cost Allocation/Deployment`, `Data Load` and `Reporting`; the staging Lakehouse was removed |
+| `Init_Cost_Allocation_Lakehouse_Tables` (post-deployment job) | Completed; the 15 tables of the schema `allocation` exist in the lakehouse |
+| Semantic model | The placeholder SQL endpoint was replaced by the one of the workspace. DAX queries ran on the deployed model and its measures evaluated (blank values and `Not comparable` on empty tables) |
+| `Init_FOS_Lakehouse_Tables` (Admin Monitoring, not part of this module) | **Failed on the first run**, completed after a one-word fix: its column check compared the schema name `admin` where the schema is `adm`. It only fails when `semantic-link-labs` (installed without a version) returns a `Schema Name` column, which version 0.19.0 does. The notebook is fixed in this repository |
+
+Not done: running `Load_Cost_Allocation` or the pipelines. They need the Admin Monitoring and Cost Analysis data (see the [checklist](#validate-on-real-data-after-deployment)).
 
 ## Validate on real data after deployment
 
