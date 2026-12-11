@@ -10,6 +10,7 @@ on:
         options:
           - admin-monitoring
           - cost-analysis
+          - cost-allocation
         default: admin-monitoring
   #schedule:
   #  - cron: '0 6 * * 1'  # Run every Monday at 6 AM UTC

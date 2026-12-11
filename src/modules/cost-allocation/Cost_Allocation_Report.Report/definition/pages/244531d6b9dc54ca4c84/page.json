@@ -1,0 +1,51 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "244531d6b9dc54ca4c84",
+  "displayName": "Data integration",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "objects": {
+    "background": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#F3F6F9'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "visualInteractions": [
+    {
+      "source": "76eb321b067823c25f90",
+      "target": "cd88e25cd07d53e60714",
+      "type": "NoFilter"
+    },
+    {
+      "source": "76eb321b067823c25f90",
+      "target": "87144a2ac176c7b3f7e8",
+      "type": "NoFilter"
+    },
+    {
+      "source": "76eb321b067823c25f90",
+      "target": "c3d3c525057e920b7cbb",
+      "type": "NoFilter"
+    }
+  ]
+}

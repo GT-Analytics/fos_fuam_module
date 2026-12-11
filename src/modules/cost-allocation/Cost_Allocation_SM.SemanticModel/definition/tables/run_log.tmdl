@@ -1,0 +1,157 @@
+/// One row per run of the Load_Cost_Allocation notebook.
+table run_log
+	lineageTag: ed270737-186d-5e95-8f05-be95beb16e53
+	sourceLineageTag: [allocation].[run_log]
+
+	/// Date and time (UTC) of the last run without failed ERROR check.
+	measure 'Last Successful Load' = CALCULATE(MAX(run_log[RunTimestamp]), run_log[Status] = "SUCCEEDED")
+		formatString: General Date
+		displayFolder: Data quality
+		lineageTag: 22728111-b87c-52de-b336-5d2f59887165
+
+	/// Status of the most recent run.
+	measure 'Last Run Status' =
+
+			VAR _last = MAX(run_log[RunTimestamp])
+			RETURN
+			    CALCULATE(SELECTEDVALUE(run_log[Status]), run_log[RunTimestamp] = _last)
+		displayFolder: Data quality
+		lineageTag: 3a030aaf-6028-515a-9189-7a3d1c712447
+
+	column RunId
+		dataType: string
+		lineageTag: 08ee367c-7116-5656-83f7-a9a98c9f151a
+		sourceLineageTag: RunId
+		summarizeBy: none
+		sourceColumn: RunId
+
+		annotation SummarizationSetBy = Automatic
+
+	column RunTimestamp
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 73d55430-d6c1-548e-b015-72c72f58f6f8
+		sourceLineageTag: RunTimestamp
+		summarizeBy: none
+		sourceColumn: RunTimestamp
+
+		annotation SummarizationSetBy = Automatic
+
+	column FinishedTimestamp
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: dd1a51e9-6d75-599a-a6bc-f0ecfb43272f
+		sourceLineageTag: FinishedTimestamp
+		summarizeBy: none
+		sourceColumn: FinishedTimestamp
+
+		annotation SummarizationSetBy = Automatic
+
+	/// STARTED (running, or interrupted), SUCCEEDED or FAILED (a validation check of severity ERROR failed). The next run repairs the window of a run that did not succeed.
+	column Status
+		dataType: string
+		lineageTag: 5533bf2d-3eb5-56bc-8e22-3b2eaed6a36e
+		sourceLineageTag: Status
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = Automatic
+
+	column ReloadDays
+		dataType: int64
+		formatString: 0
+		lineageTag: 38c5b630-c7fe-5d13-b4f0-ab17356a5416
+		sourceLineageTag: ReloadDays
+		summarizeBy: none
+		sourceColumn: ReloadDays
+
+		annotation SummarizationSetBy = Automatic
+
+	/// 0 when the whole history was computed.
+	column ReloadFromDateKey
+		dataType: int64
+		formatString: 0
+		lineageTag: 8ac1cb2a-1d81-504a-b0cd-e5abd48362de
+		sourceLineageTag: ReloadFromDateKey
+		summarizeBy: none
+		sourceColumn: ReloadFromDateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column ReloadReason
+		dataType: string
+		lineageTag: 488b209f-ebf4-5acb-ba6d-03f237be426d
+		sourceLineageTag: ReloadReason
+		summarizeBy: none
+		sourceColumn: ReloadReason
+
+		annotation SummarizationSetBy = Automatic
+
+	column ConfigFingerprint
+		dataType: string
+		lineageTag: 4ee7daa7-a473-5e1a-9749-062652c57aeb
+		sourceLineageTag: ConfigFingerprint
+		summarizeBy: none
+		sourceColumn: ConfigFingerprint
+
+		annotation SummarizationSetBy = Automatic
+
+	/// First day of the cost data when the run started.
+	column MinCostDateKey
+		dataType: int64
+		formatString: 0
+		lineageTag: a752132c-a9b3-5d99-a625-8e5e550fd3db
+		sourceLineageTag: MinCostDateKey
+		summarizeBy: none
+		sourceColumn: MinCostDateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	/// First day of the consumption data when the run started.
+	column MinConsumptionDateKey
+		dataType: int64
+		formatString: 0
+		lineageTag: 69c7b6c7-3705-56b1-a6a7-66718ab66215
+		sourceLineageTag: MinConsumptionDateKey
+		summarizeBy: none
+		sourceColumn: MinConsumptionDateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column ChecksFailed
+		dataType: int64
+		formatString: 0
+		lineageTag: da7aa5e8-2a53-57ac-92a5-556e83148d9b
+		sourceLineageTag: ChecksFailed
+		summarizeBy: none
+		sourceColumn: ChecksFailed
+
+		annotation SummarizationSetBy = Automatic
+
+	column ChecksWarned
+		dataType: int64
+		formatString: 0
+		lineageTag: a8a5b8f3-eec8-5d09-8155-2fc53fd6fc1d
+		sourceLineageTag: ChecksWarned
+		summarizeBy: none
+		sourceColumn: ChecksWarned
+
+		annotation SummarizationSetBy = Automatic
+
+	column Detail
+		dataType: string
+		lineageTag: 9643274a-2cc5-556b-b0d8-88543091aad6
+		sourceLineageTag: Detail
+		summarizeBy: none
+		sourceColumn: Detail
+
+		annotation SummarizationSetBy = Automatic
+
+	partition run_log = entity
+		mode: directLake
+		source
+			entityName: run_log
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

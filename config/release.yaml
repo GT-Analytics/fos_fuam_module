@@ -11,3 +11,8 @@ modules:
   - id: cost-analysis
     enabled: true
     order: 20
+  # Optional module: not part of the default release. It is deployed when it is selected explicitly
+  # (its dependencies are added automatically) or when `enabled` is set to true.
+  - id: cost-allocation
+    enabled: false
+    order: 30

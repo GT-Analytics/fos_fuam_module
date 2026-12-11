@@ -1,0 +1,30 @@
+/// Cost Allocation: the Azure cost of the Fabric capacities (Cost Analysis) allocated to workspaces and items in proportion to their CU consumption (Admin Monitoring). The allocated cost is a calculation, not an Azure bill; the Azure effective and billed costs are the actual figures.
+model Model
+	culture: en-US
+	collation: Latin1_General_100_BIN2_UTF8
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["DatabaseQuery"]
+
+annotation PBI_ProTooling = ["RemoteModeling","WebModelingEdit","DevMode","Copilot","CopilotMeasureDescriptions","TMDL-Extension","TMDLView_Desktop"]
+
+annotation TabularEditor_SerializeOptions = {"IgnoreInferredObjects":true,"IgnoreInferredProperties":true,"IgnoreTimestamps":true,"SplitMultilineStrings":true,"PrefixFilenames":false,"LocalTranslations":false,"LocalPerspectives":false,"LocalRelationships":false,"Levels":["Data Sources","Perspectives","Relationships","Roles","Shared Expressions","Tables","Tables/Calculation Items","Tables/Columns","Tables/Hierarchies","Tables/Measures","Tables/Partitions","Translations"],"AlsoSaveAsBim":true}
+
+annotation __TEdtr = 1
+
+ref table calendar
+ref table capacity
+ref table workspace
+ref table item
+ref table cost_pool
+ref table currency
+ref table item_allocation_daily
+ref table cost_pool_daily
+ref table validation_results
+ref table run_log
+
+ref cultureInfo en-US
+

@@ -4,11 +4,14 @@ on:
   pull_request:
     paths:
       - 'cicd/release/**'
+      - 'cicd/upstream/**'
+      - 'cicd/modules/**'
       - 'config/release.yaml'
       - 'config/modules/**'
       - 'data/modules/**'
       - 'docs/modules/**'
       - 'src/modules/**'
+      - 'tests/**'
   workflow_dispatch:
 
 env:
@@ -30,10 +33,13 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install validation dependencies
-        run: pip install pyyaml
+        run: pip install pyyaml duckdb pandas pyarrow
 
       - name: Run composer tests
         run: python -m unittest discover -s tests -p 'test_*.py'
 
       - name: Validate release composition
         run: python cicd/release/compose_release.py --output "${RUNNER_TEMP}/fos-release"
+
+      - name: Validate release composition with the optional Cost Allocation module
+        run: python cicd/release/compose_release.py --module cost-allocation --output "${RUNNER_TEMP}/fos-release-cost-allocation"
