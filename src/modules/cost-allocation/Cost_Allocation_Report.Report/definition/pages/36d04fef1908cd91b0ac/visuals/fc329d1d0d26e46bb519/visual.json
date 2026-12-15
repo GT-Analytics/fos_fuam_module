@@ -1,0 +1,175 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
+  "name": "fc329d1d0d26e46bb519",
+  "position": {
+    "x": 20,
+    "y": 692,
+    "z": 22000,
+    "height": 26,
+    "width": 1240,
+    "tabOrder": 22000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "■",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#0E8F7E",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": " Billed: actual Azure cost      ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#5B6B7A",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": "■",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#7A5BD6",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": " Allocated: a calculation (Azure cost of consumed capacity spread by CU consumption), not an Azure bill      ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#5B6B7A",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": "■",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#2F6FDE",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": " Technical consumption (CU)      ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#5B6B7A",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": "■",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#D4820A",
+                      "fontFamily": "Segoe UI"
+                    }
+                  },
+                  {
+                    "value": " Investigation opportunity (no quantified saving)",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#5B6B7A",
+                      "fontFamily": "Segoe UI"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "visualHeader": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

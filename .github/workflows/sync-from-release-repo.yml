@@ -15,6 +15,7 @@ on:
         options:
           - admin-monitoring
           - cost-analysis
+          - cost-allocation
         default: admin-monitoring
       source_branch:
         description: 'Branch on GT-Analytics/fos_release to sync FROM (default: main)'

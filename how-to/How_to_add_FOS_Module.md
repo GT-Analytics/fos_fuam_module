@@ -58,6 +58,12 @@ dependencies:
   - admin-monitoring
 ```
 
+### Optional modules
+
+Set `enabled: false` in `config/release.yaml` for a module that must not be part of the default release. An optional module is not deployed by `all`, and it is deployed when it is selected explicitly (`modules_to_deploy`, the `module_id` of the deployment workflows) together with its `dependencies`. `config/release.yaml` is owned by the release repository: when you publish an optional module, add its entry there as well, otherwise the composition fails with "Module payloads are not declared in config/release.yaml".
+
+`cost-allocation` is an example: it reads the tables of `admin-monitoring` and `cost-analysis`, writes only to its own schema and is documented in [docs/modules/cost-allocation](../docs/modules/cost-allocation/README.md).
+
 ## Workspace folders
 
 `deployment_config.yaml` supports folders at any supported Fabric folder depth. The module must be the first-level folder, with functional folders nested below it:
@@ -91,6 +97,7 @@ FOS creates Lakehouses with schema support enabled. Current schema ownership is:
 - Admin Monitoring transient tables use `staging` in `FOS_Lakehouse`.
 - Admin Monitoring deployment metadata uses `config` in `FOS_Lakehouse`.
 - Cost Analysis tables use `cost` in `FOS_Lakehouse`.
+- Cost Allocation tables use `allocation` in `FOS_Lakehouse`.
 - Direct Lake semantic model partitions declare the corresponding schema name.
 
 When introducing module-specific schemas later, migrate the tables first and then update the corresponding notebook table names, relative Delta paths, pipeline datasets, and semantic model partition `schemaName` values together.
@@ -146,13 +153,14 @@ Run the **Create or Update Feature Branch** workflow with a feature name and cho
 ```text
 admin-monitoring
 cost-analysis
+cost-allocation
 all
 ```
 
 - If `feature/<name>` does not exist, it is created from `main`.
 - If it exists, current `main` is merged into the feature branch and its existing commits are preserved.
-- The selected module is passed directly to deployment; other enabled modules in `config/release.yaml` are not deployed.
-- `all` deploys every enabled module to the branch workspace.
+- The selected module is passed directly to deployment; other enabled modules in `config/release.yaml` are not deployed. The dependencies of the selected module are added.
+- `all` deploys every enabled module to the branch workspace. Optional modules (`enabled: false`, for example `cost-allocation`) are not part of `all`.
 - The same deployment script runs for creation and update, so existing Fabric items in the feature workspace are updated in place.
 
 The standalone **Deploy FOS from Repo** workflow uses the same dropdown. Reusable workflow callers may still provide a comma-separated `module_ids` value programmatically.

@@ -1,0 +1,31 @@
+workspace: FOS
+connections: {}
+connection_specs: {}
+
+semantic_model_lakehouses:
+  Cost_Allocation_SM.SemanticModel: FOS_Lakehouse.Lakehouse
+
+lakehouse_schemas:
+  FOS_Lakehouse.Lakehouse:
+    - allocation
+
+post_deployment:
+  jobs:
+    - item: Init_Cost_Allocation_Lakehouse_Tables.Notebook
+  sql_endpoints:
+    - FOS_Lakehouse.Lakehouse
+
+folders:
+  - name: Cost Allocation
+    folders:
+      - name: Deployment
+        items:
+          - Init_Cost_Allocation_Lakehouse_Tables.Notebook
+      - name: Data Load
+        items:
+          - Load_Cost_Allocation.Notebook
+          - Load_Cost_Allocation_E2E.DataPipeline
+      - name: Reporting
+        items:
+          - Cost_Allocation_Report.Report
+          - Cost_Allocation_SM.SemanticModel

@@ -82,11 +82,13 @@ Please see [FOS's Authorization & Authentication](/monitoring/fabric-unified-adm
 
 |Value|Deployment scope|
 |---|---|
-|`None` or `"all"`|All modules enabled in `config/release.yaml`|
+|`None` or `"all"`|All modules enabled in `config/release.yaml` (optional modules such as `cost-allocation` are not included)|
 |`"admin-monitoring"`|Admin Monitoring only|
 |`"cost-analysis"`|Fabric Cost Analysis only|
 |`"admin-monitoring,cost-analysis"`|Both modules|
 |`["admin-monitoring", "cost-analysis"]`|Both modules using list syntax|
+|`"cost-allocation"`|[Optional Cost Allocation](/monitoring/fabric-unified-admin-monitoring/docs/modules/cost-allocation/README.md); Admin Monitoring and Cost Analysis, which it reads, are added|
+|`"admin-monitoring,cost-analysis,cost-allocation"`|The three modules|
 
 `modules_to_deploy` applies to direct GitHub downloads. Air-gapped archives are already composed for their selected scope before the notebook runs.
 

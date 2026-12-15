@@ -1,0 +1,84 @@
+/// Cost pools: how the Azure cost lines are classified and whether the policy allocates them to workspaces.
+table cost_pool
+	lineageTag: 0262cd5d-a5d1-574b-a769-8d336f969cc0
+	sourceLineageTag: [allocation].[dim_cost_pool]
+
+	column PoolId
+		dataType: string
+		isHidden
+		lineageTag: 076402b8-261c-53ef-84e2-e5bc2ed3726b
+		sourceLineageTag: PoolId
+		summarizeBy: none
+		sourceColumn: PoolId
+
+		annotation SummarizationSetBy = Automatic
+
+	column PoolName
+		dataType: string
+		lineageTag: 3d2e03bb-09e2-5977-931c-97fa24909130
+		sourceLineageTag: PoolName
+		summarizeBy: none
+		sourceColumn: PoolName
+		sortByColumn: SortOrder
+
+		annotation SummarizationSetBy = Automatic
+
+	/// True when the pool is allocated to workspaces and items (config_cost_pool_policy).
+	column Allocatable
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: e188ed5a-33d4-5cff-9284-27c7da6fa6b4
+		sourceLineageTag: Allocatable
+		summarizeBy: none
+		sourceColumn: Allocatable
+
+		annotation SummarizationSetBy = Automatic
+
+	column AllocationBasis
+		dataType: string
+		lineageTag: 59bf6767-9406-5647-aa5e-1803510fda06
+		sourceLineageTag: AllocationBasis
+		summarizeBy: none
+		sourceColumn: AllocationBasis
+
+		annotation SummarizationSetBy = Automatic
+
+	column SortOrder
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 08bde87a-fb92-5ca3-b2b1-c6199213aee3
+		sourceLineageTag: SortOrder
+		summarizeBy: none
+		sourceColumn: SortOrder
+
+		annotation SummarizationSetBy = Automatic
+
+	column Description
+		dataType: string
+		lineageTag: 86b3ef84-9204-5193-a9a1-db91f73bc205
+		sourceLineageTag: Description
+		summarizeBy: none
+		sourceColumn: Description
+
+		annotation SummarizationSetBy = Automatic
+
+	/// False for a pool that is not in config_cost_pool_policy (for example a wrong pool id in an override).
+	column IsConfigured
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 8bb50015-56e6-5052-adea-04ba60355e9f
+		sourceLineageTag: IsConfigured
+		summarizeBy: none
+		sourceColumn: IsConfigured
+
+		annotation SummarizationSetBy = Automatic
+
+	partition cost_pool = entity
+		mode: directLake
+		source
+			entityName: dim_cost_pool
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

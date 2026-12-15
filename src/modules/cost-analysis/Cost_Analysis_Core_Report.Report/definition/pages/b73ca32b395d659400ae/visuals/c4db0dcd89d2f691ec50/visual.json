@@ -72,10 +72,10 @@
                       "Entity": "cost_analysis"
                     }
                   },
-                  "Property": "#OtherPAYG"
+                  "Property": "Additional Cost excl. OnDemand"
                 }
               },
-              "queryRef": "cost_analysis.#OtherPAYG",
+              "queryRef": "cost_analysis.Additional Cost excl. OnDemand",
               "nativeQueryRef": "Additional Cost",
               "displayName": "Additional Cost"
             },
@@ -93,6 +93,21 @@
               "queryRef": "cost_analysis.#OneLake",
               "nativeQueryRef": "OneLake",
               "displayName": "OneLake"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "cost_analysis"
+                    }
+                  },
+                  "Property": "OnDemand Cost"
+                }
+              },
+              "queryRef": "cost_analysis.OnDemand Cost",
+              "nativeQueryRef": "OnDemand",
+              "displayName": "OnDemand"
             }
           ]
         }
@@ -356,7 +371,25 @@
             }
           },
           "selector": {
-            "metadata": "cost_analysis.#OtherPAYG"
+            "metadata": "cost_analysis.Additional Cost excl. OnDemand"
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#9071CE'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "cost_analysis.OnDemand Cost"
           }
         }
       ],
