@@ -148,6 +148,19 @@ Composition fails for duplicate item names, invalid FOS IDs, missing dependencie
 
 ## Feature branch deployment
 
+Before using either deployment workflow, configure **Settings → Secrets and variables → Actions** in each calling repository:
+
+| Actions setting | Name | Value |
+| --- | --- | --- |
+| Repository variable | `FOS_PROJECT_BASE_NAME` | Feature workspace prefix, e.g. `FOS`. Use letters, numbers, spaces, underscores, or hyphens. |
+| Repository variable | `FABRIC_CAPACITY_NAME` | Name of the Fabric capacity accessible to the deployment identity. |
+| Repository variable | `ENTRA_OBJECT_ID` | Object ID (GUID) of the Entra group that should have workspace Admin access. |
+| Repository secrets | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` | Credentials for the service principal in the same tenant as the capacity and group. |
+
+Set these before adopting the updated workflows: there is no fallback to the old YAML keys. The project prefix is only required by **Create or Update Feature Branch**. The target `workspace` remains in [`cicd/release/repo_config.yaml`](../cicd/release/repo_config.yaml) on the checked-out ref. A feature run updates it to `<prefix>#<feature>` and records the same name in the selected modules' source configs so resource export still works.
+
+The deployment identity needs access to the named capacity, permission to create workspaces, and Admin access on any existing target workspace. Deployment stops if the workspace is on a different capacity or the admin group cannot be configured. Changing `FABRIC_CAPACITY_NAME` does not move an existing workspace. Changing the prefix does not rename any workspaces, but rerunning feature-branch setup will point that branch at the newly derived name.
+
 Run the **Create or Update Feature Branch** workflow with a feature name and choose a deployment scope:
 
 ```text

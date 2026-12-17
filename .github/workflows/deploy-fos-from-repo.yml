@@ -51,6 +51,10 @@ jobs:
     permissions:
       contents: read
 
+    env:
+      FABRIC_CAPACITY_NAME: ${{ vars.FABRIC_CAPACITY_NAME }}
+      ENTRA_OBJECT_ID: ${{ vars.ENTRA_OBJECT_ID }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -63,185 +67,144 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Load configuration from repo_config.yaml
-        id: repo_cfg
-        shell: pwsh
-        run: |
-          $cfgPath = "cicd/release/repo_config.yaml"
-          $workspaceName = ""
-          $capacityName = "kethfabric"
-          $entraObjectId = ""
+      - name: Install deployment dependencies
+        run: python -m pip install ms-fabric-cli pyyaml
 
-          if (Test-Path $cfgPath) {
-            $content = Get-Content $cfgPath -Raw -Encoding UTF8
-            # Use double-double-quotes to include a literal double-quote in a PowerShell double-quoted string
-            $workspaceMatch = [regex]::Match($content, "(?m)^[\s-]*workspace:\s*['""]?(.+?)['""]?\s*$")
-            if ($workspaceMatch.Success) { $workspaceName = $workspaceMatch.Groups[1].Value.Trim() }
-            $capMatch = [regex]::Match($content, "(?m)^[\s-]*capacity:\s*['""]?(.+?)['""]?\s*$")
-            if ($capMatch.Success) { $capacityName = $capMatch.Groups[1].Value.Trim() }
-            $grpMatch = [regex]::Match($content, "(?m)^[\s-]*admin_group:\s*['""]?(.+?)['""]?\s*$")
-            if ($grpMatch.Success) { $entraObjectId = $grpMatch.Groups[1].Value.Trim() }
-          } else {
-            Write-Error "repo_config.yaml not found at $cfgPath. Cannot proceed without configuration."
-            exit 1
+      - name: Validate deployment configuration
+        run: |
+          $capacityName = "$env:FABRIC_CAPACITY_NAME".Trim()
+          if (!$capacityName -or $capacityName -match '[\r\n]') {
+            throw "Set the FABRIC_CAPACITY_NAME repository variable to the target Fabric capacity name."
           }
 
-          if ([string]::IsNullOrWhiteSpace($workspaceName)) {
-            Write-Error "No workspace name found in $cfgPath. Cannot proceed without target workspace."
-            exit 1
+          $groupId = [guid]::Empty
+          if (![guid]::TryParseExact("$env:ENTRA_OBJECT_ID".Trim(), 'D', [ref]$groupId) -or $groupId -eq [guid]::Empty) {
+            throw "Set the ENTRA_OBJECT_ID repository variable to the Entra admin group's object ID (GUID)."
           }
 
-          "workspace_name=$workspaceName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "capacity_name=$capacityName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "entra_object_id=$entraObjectId" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          Write-Host "Loaded workspace=$workspaceName, capacity=$capacityName, admin_group=$entraObjectId"
+          $workspaceName = @'
+          from pathlib import Path
+          import yaml
 
-      - name: Install Microsoft Fabric CLI
-        run: |
-          # Install Fabric CLI via pip
-          pip install ms-fabric-cli
+          path = Path("cicd", "release", "repo_config.yaml")
+          config = yaml.safe_load(path.read_text(encoding="utf-8"))
+          workspace = config.get("workspace") if isinstance(config, dict) else None
+          if not isinstance(workspace, str) or not workspace.strip() or "\n" in workspace or "\r" in workspace:
+              raise SystemExit(f"Set 'workspace' to a non-empty, single-line name in {path}.")
+          print(workspace)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the target workspace from repo_config.yaml." }
+
+          "FOS_WORKSPACE_NAME=$workspaceName" >> $env:GITHUB_ENV
+          "FABRIC_CAPACITY_NAME=$capacityName" >> $env:GITHUB_ENV
+          "ENTRA_OBJECT_ID=$groupId" >> $env:GITHUB_ENV
 
       - name: Authenticate with Microsoft Fabric
-        run: |
-          # Configure Fabric CLI authentication
-          # You'll need to set up service principal authentication
-          fab auth login -u ${{ secrets.AZURE_CLIENT_ID }} -p ${{ secrets.AZURE_CLIENT_SECRET }} --tenant ${{ secrets.AZURE_TENANT_ID }}
         env:
-          FAB_SPN_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          FAB_SPN_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          FAB_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-
-      - name: Create Microsoft Fabric Workspace
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: |
-          $workspaceName = "${{ steps.repo_cfg.outputs.workspace_name }}"
-          $capacityName = "${{ steps.repo_cfg.outputs.capacity_name }}"
-
-          Write-Host "Creating Microsoft Fabric workspace: $workspaceName"
-          Write-Host "Using capacity: $capacityName"
-
-          # Run fab create and capture output and exit code
-          $output = ""
-          $exitCode = 0
-
-          try {
-            $output = fab create "$workspaceName.Workspace" -P capacityname=$capacityName 2>&1
-            $exitCode = $LASTEXITCODE
-          } catch {
-            $output = $_.Exception.Message
-            $exitCode = 1
-          }
-
-          # Check if workspace already exists
-          if ($output -match "WorkspaceNameAlreadyExists" -or $output -match "already exists") {
-            Write-Host "✅ Workspace '$workspaceName' already exists - continuing with deployment"
-            exit 0  # Explicitly set success exit code
-          } elseif ($exitCode -eq 0) {
-            Write-Host "✅ Workspace '$workspaceName' created successfully!"
-          } else {
-            Write-Host "⚠️ Failed to create workspace '$workspaceName'"
-            Write-Host "Output: $output"
-            Write-Host "Exit code: $exitCode"
-            Write-Host "Attempting to continue with deployment to existing workspace..."
-            exit 0  # Continue with deployment even if creation failed
-          }
-        env:
-          FAB_SPN_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          FAB_SPN_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          FAB_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-
-      - name: Configure Workspace Group Access
-        run: |
-          $workspaceName = "${{ steps.repo_cfg.outputs.workspace_name }}"
-          $entraObjectId = "${{ steps.repo_cfg.outputs.entra_object_id }}"
-
-          # Use Entra Object ID from repository variable if not in config
-          if ([string]::IsNullOrWhiteSpace($entraObjectId)) {
-            $entraObjectId = "${{ vars.ENTRA_OBJECT_ID }}"
-          }
-
-          if (-not [string]::IsNullOrWhiteSpace($entraObjectId)) {
-            Write-Host "Configuring group access for workspace: $workspaceName"
-            Write-Host "Setting admin access for Entra Object ID: $entraObjectId"
-
-            try {
-              # Set group admin access using Fabric CLI
-              fab acl set "$workspaceName.Workspace" -I $entraObjectId -R admin -f
-              Write-Host "✅ Group admin access configured successfully!"
-            } catch {
-              Write-Host "⚠️ Failed to configure group access for workspace '$workspaceName'"
-              Write-Host "Error: $($_.Exception.Message)"
-              Write-Host "Please configure group access manually in Microsoft Fabric portal"
+          foreach ($setting in 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($setting))) {
+              throw "Set the $setting Actions secret in the calling repository."
             }
-          } else {
-            Write-Host "⚠️ No Entra Object ID provided - skipping group access configuration"
-            Write-Host "Please set ENTRA_OBJECT_ID repository variable or add admin_group in cicd/release/repo_config.yaml"
           }
-        env:
-          FAB_SPN_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          FAB_SPN_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          FAB_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          fab auth login -u "$env:AZURE_CLIENT_ID" -p "$env:AZURE_CLIENT_SECRET" --tenant "$env:AZURE_TENANT_ID"
+
+      - name: Prepare Fabric workspace and admin group
+        run: |
+          function Invoke-FabricApi($endpoint, $method = 'get', $body = $null) {
+            $fabArgs = @('api', $endpoint, '-X', $method, '--output_format', 'text')
+            if ($null -ne $body) {
+              $fabArgs += @('-i', ($body | ConvertTo-Json -Compress))
+            }
+            $output = fab @fabArgs
+            if ($LASTEXITCODE -ne 0) { throw "Fabric request failed: $method $endpoint.`n$($output -join "`n")" }
+            $response = $output | ConvertFrom-Json
+            if ($response.status_code -notin 200, 201, 204) {
+              throw "Unexpected Fabric response for $method $endpoint (HTTP $($response.status_code))."
+            }
+            return $response.text
+          }
+
+          $workspaceName = $env:FOS_WORKSPACE_NAME
+          $capacityName = $env:FABRIC_CAPACITY_NAME
+          $groupId = $env:ENTRA_OBJECT_ID
+          $capacities = Invoke-FabricApi 'capacities'
+          $matchingCapacities = @($capacities.value | Where-Object { $_.displayName -eq $capacityName })
+          if ($matchingCapacities.Count -ne 1 -or !$matchingCapacities[0].id) {
+            throw "FABRIC_CAPACITY_NAME '$capacityName' must match exactly one capacity accessible to the deployment identity in this tenant."
+          }
+          $capacityId = $matchingCapacities[0].id
+
+          $workspacePath = "/$workspaceName.Workspace"
+          $exists = fab exists "$workspacePath" --output_format text
+          if ($LASTEXITCODE -ne 0) { throw "Could not check whether workspace '$workspaceName' exists." }
+          switch ("$exists".Trim()) {
+            'true' {
+              $workspaceId = fab get "$workspacePath" -q id --output_format text
+              if ($LASTEXITCODE -ne 0) { throw "Could not resolve workspace '$workspaceName'." }
+            }
+            'false' {
+              $created = Invoke-FabricApi 'workspaces' 'post' @{ displayName = $workspaceName; capacityId = $capacityId }
+              $workspaceId = $created.id
+            }
+            default { throw "Fabric returned an unexpected existence check for workspace '$workspaceName'." }
+          }
+          if (!$workspaceId) { throw "Fabric did not return an ID for workspace '$workspaceName'." }
+
+          $workspace = Invoke-FabricApi "workspaces/$workspaceId"
+          if ($workspace.capacityId -ne $capacityId) {
+            throw "Workspace '$workspaceName' is not assigned to configured capacity '$capacityName'. Deployment stopped; no capacity reassignment was attempted."
+          }
+          Write-Host "Verified workspace '$workspaceName' on capacity '$capacityName'."
+
+          $rolesEndpoint = "workspaces/$workspaceId/roleAssignments"
+          $assignments = Invoke-FabricApi $rolesEndpoint
+          $assignment = $assignments.value | Where-Object { $_.principal.id -eq $groupId } | Select-Object -First 1
+          if ($null -eq $assignment) {
+            $null = Invoke-FabricApi $rolesEndpoint 'post' @{
+              principal = @{ id = $groupId; type = 'Group' }
+              role = 'Admin'
+            }
+          } elseif ($assignment.principal.type -ne 'Group') {
+            throw "ENTRA_OBJECT_ID matches an existing workspace principal that is not a group."
+          } elseif ($assignment.role -ne 'Admin') {
+            $null = Invoke-FabricApi "$rolesEndpoint/$($assignment.id)" 'patch' @{ role = 'Admin' }
+          }
+          Write-Host "Configured group admin access for workspace '$workspaceName'."
 
       - name: Deploy FOS via Python script
         shell: pwsh
         run: |
-          $workspaceName = "${{ steps.repo_cfg.outputs.workspace_name }}"
           $currentBranch = git branch --show-current
           $env:FOS_CURRENT_BRANCH = $currentBranch
           $repositoryFullName = $env:GITHUB_REPOSITORY
           Write-Host "Starting Python deployment using deploy_fos.py"
-          Write-Host "Target workspace: $workspaceName"
+          Write-Host "Target workspace: $env:FOS_WORKSPACE_NAME"
           Write-Host "Current branch: $currentBranch"
           Write-Host "Git Repository Full Name: $repositoryFullName"
 
           # Ensure Python dependencies (if any future requirements added)
-          if (Test-Path "requirements.txt") { pip install -r requirements.txt }
-
-          # Run deployment script
-          try {
-            python cicd/release/deploy_fos.py
-            Write-Host "✅ Python deployment script completed successfully"
-          } catch {
-            Write-Host "❌ Python deployment failed"
-            Write-Host "Error: $($_.Exception.Message)"
-            exit 1
+          if (Test-Path "requirements.txt") {
+            python -m pip install -r requirements.txt
+            if ($LASTEXITCODE -ne 0) { throw "Could not install deployment requirements." }
           }
+
+          python cicd\release\deploy_fos.py
+          if ($LASTEXITCODE -ne 0) { throw "Python deployment script failed (exit code $LASTEXITCODE)." }
         env:
           FOS_MODULE_IDS: ${{ env.SELECTED_MODULES }}
-          FAB_SPN_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          FAB_SPN_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          FAB_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
 
       - name: Deployment Summary
         run: |
-          $workspaceName = "${{ steps.repo_cfg.outputs.workspace_name }}"
-          $capacityName = "${{ steps.repo_cfg.outputs.capacity_name }}"
-          $entraObjectId = "${{ steps.repo_cfg.outputs.entra_object_id }}"
           $currentBranch = git branch --show-current
 
-          # Use Entra Object ID from repository variable if not in config
-          if ([string]::IsNullOrWhiteSpace($entraObjectId)) {
-            $entraObjectId = "${{ vars.ENTRA_OBJECT_ID }}"
-          }
-
-          echo "## 🚀 FOS Deployment Completed" >> $env:GITHUB_STEP_SUMMARY
+          echo "## FOS deployment notebook submitted" >> $env:GITHUB_STEP_SUMMARY
           echo "" >> $env:GITHUB_STEP_SUMMARY
           echo "**Source Branch**: $currentBranch" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Target Workspace**: $workspaceName" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Fabric Capacity**: $capacityName" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Module Selection**: ${{ env.SELECTED_MODULES }}" >> $env:GITHUB_STEP_SUMMARY
-          if (-not [string]::IsNullOrWhiteSpace($entraObjectId)) {
-            echo "**Group Access**: Admin access configured for $entraObjectId" >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            echo "**Group Access**: Not configured (no Entra Object ID provided)" >> $env:GITHUB_STEP_SUMMARY
-          }
-          echo "**Deployed At**: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss UTC'))" >> $env:GITHUB_STEP_SUMMARY
-          echo "" >> $env:GITHUB_STEP_SUMMARY
-          echo "### Deployment Details:" >> $env:GITHUB_STEP_SUMMARY
-          echo "- Workspace '$workspaceName' was prepared and configured" >> $env:GITHUB_STEP_SUMMARY
-          echo "- FOS components deployed from branch '$currentBranch'" >> $env:GITHUB_STEP_SUMMARY
-          echo "- Configuration sourced from cicd/release/repo_config.yaml" >> $env:GITHUB_STEP_SUMMARY
-          if (-not [string]::IsNullOrWhiteSpace($entraObjectId)) {
-            echo "- Group admin access verified and configured" >> $env:GITHUB_STEP_SUMMARY
-          }
-          echo "" >> $env:GITHUB_STEP_SUMMARY
-          echo "✅ **Deployment successful!** Your FOS instance is ready for use."
+          echo "**Target Workspace**: $env:FOS_WORKSPACE_NAME" >> $env:GITHUB_STEP_SUMMARY
+          echo "**Fabric Capacity (verified)**: $env:FABRIC_CAPACITY_NAME" >> $env:GITHUB_STEP_SUMMARY
+          echo "**Module Selection**: $env:SELECTED_MODULES" >> $env:GITHUB_STEP_SUMMARY
+          echo "**Group Access**: Admin access configured" >> $env:GITHUB_STEP_SUMMARY
