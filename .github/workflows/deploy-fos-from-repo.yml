@@ -92,23 +92,6 @@ jobs:
           if ($modules -contains 'capacity-utilization' -and $env:SELECTED_MODULES -ne 'capacity-utilization') {
             throw "Select capacity-utilization by itself in Deploy FOS from Repo."
           }
-          $cfgPath = "cicd/release/repo_config.yaml"
-          $workspaceName = ""
-          $capacityName = "kethfabric"
-          $entraObjectId = ""
-
-          if (Test-Path $cfgPath) {
-            $content = Get-Content $cfgPath -Raw -Encoding UTF8
-            # Use double-double-quotes to include a literal double-quote in a PowerShell double-quoted string
-            $workspaceMatch = [regex]::Match($content, "(?m)^[\s-]*workspace:\s*['""]?(.+?)['""]?\s*$")
-            if ($workspaceMatch.Success) { $workspaceName = $workspaceMatch.Groups[1].Value.Trim() }
-            $capMatch = [regex]::Match($content, "(?m)^[\s-]*capacity:\s*['""]?(.+?)['""]?\s*$")
-            if ($capMatch.Success) { $capacityName = $capMatch.Groups[1].Value.Trim() }
-            $grpMatch = [regex]::Match($content, "(?m)^[\s-]*admin_group:\s*['""]?(.+?)['""]?\s*$")
-            if ($grpMatch.Success) { $entraObjectId = $grpMatch.Groups[1].Value.Trim() }
-          } else {
-            Write-Error "repo_config.yaml not found at $cfgPath. Cannot proceed without configuration."
-            exit 1
           $capacityName = "$env:FABRIC_CAPACITY_NAME".Trim()
           if (!$capacityName -or $capacityName -match '[\r\n]') {
             throw "Set the FABRIC_CAPACITY_NAME repository variable to the target Fabric capacity name."
@@ -215,10 +198,8 @@ jobs:
       - name: Import Capacity Utilization
         if: env.SELECTED_MODULES == 'capacity-utilization'
         shell: pwsh
-        env:
-          TARGET_WORKSPACE: ${{ steps.repo_cfg.outputs.workspace_name }}
         run: |
-          python -m cicd.release.deploy_capacity_utilization --workspace "$env:TARGET_WORKSPACE"
+          python -m cicd.release.deploy_capacity_utilization --workspace "$env:FOS_WORKSPACE_NAME"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Deploy FOS via Python script
@@ -248,30 +229,15 @@ jobs:
         run: |
           $currentBranch = git branch --show-current
 
-          echo "## FOS deployment notebook submitted" >> $env:GITHUB_STEP_SUMMARY
+          if ($env:SELECTED_MODULES -eq 'capacity-utilization') {
+            echo "## Capacity Utilization import completed" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            echo "## FOS deployment notebook submitted" >> $env:GITHUB_STEP_SUMMARY
+          }
           echo "" >> $env:GITHUB_STEP_SUMMARY
           echo "**Source Branch**: $currentBranch" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Target Workspace**: $workspaceName" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Fabric Capacity**: $capacityName" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Module Selection**: ${{ env.SELECTED_MODULES }}" >> $env:GITHUB_STEP_SUMMARY
-          echo "**Core API Mode**: $env:FOS_CORE_API_MODE" >> $env:GITHUB_STEP_SUMMARY
-          if (-not [string]::IsNullOrWhiteSpace($entraObjectId)) {
-            echo "**Group Access**: Admin access configured for $entraObjectId" >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            echo "**Group Access**: Not configured (no Entra Object ID provided)" >> $env:GITHUB_STEP_SUMMARY
-          }
-          echo "**Deployed At**: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss UTC'))" >> $env:GITHUB_STEP_SUMMARY
-          echo "" >> $env:GITHUB_STEP_SUMMARY
-          echo "### Deployment Details:" >> $env:GITHUB_STEP_SUMMARY
-          echo "- Workspace '$workspaceName' was prepared and configured" >> $env:GITHUB_STEP_SUMMARY
-          echo "- FOS components deployed from branch '$currentBranch'" >> $env:GITHUB_STEP_SUMMARY
-          echo "- Configuration sourced from cicd/release/repo_config.yaml" >> $env:GITHUB_STEP_SUMMARY
-          if (-not [string]::IsNullOrWhiteSpace($entraObjectId)) {
-            echo "- Group admin access verified and configured" >> $env:GITHUB_STEP_SUMMARY
-          }
-          echo "" >> $env:GITHUB_STEP_SUMMARY
-          echo "✅ **Deployment successful!** Your FOS instance is ready for use."
           echo "**Target Workspace**: $env:FOS_WORKSPACE_NAME" >> $env:GITHUB_STEP_SUMMARY
           echo "**Fabric Capacity (verified)**: $env:FABRIC_CAPACITY_NAME" >> $env:GITHUB_STEP_SUMMARY
           echo "**Module Selection**: $env:SELECTED_MODULES" >> $env:GITHUB_STEP_SUMMARY
+          echo "**Core API Mode**: $env:FOS_CORE_API_MODE" >> $env:GITHUB_STEP_SUMMARY
           echo "**Group Access**: Admin access configured" >> $env:GITHUB_STEP_SUMMARY

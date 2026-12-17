@@ -96,31 +96,6 @@ jobs:
         if: inputs.module_id != 'all'
         run: python -m pip install pyyaml
 
-      - name: Load capacity and admin group from repo_config.yaml
-        id: repo_cfg
-        shell: pwsh
-        run: |
-          $cfgPath = "cicd/release/repo_config.yaml"
-          $capacityName = "kethfabric"
-          $entraObjectId = ""
-          $projectBaseName = "FOS"
-          if (Test-Path $cfgPath) {
-            $content = Get-Content $cfgPath -Raw -Encoding UTF8
-            # Use double-double-quotes to include a literal double-quote in a PowerShell double-quoted string
-            $capMatch = [regex]::Match($content, "(?m)^[\s-]*capacity:\s*['""]?(.+?)['""]?\s*$")
-            if ($capMatch.Success) { $capacityName = $capMatch.Groups[1].Value.Trim() }
-            $grpMatch = [regex]::Match($content, "(?m)^[\s-]*admin_group:\s*['""]?(.+?)['""]?\s*$")
-            if ($grpMatch.Success) { $entraObjectId = $grpMatch.Groups[1].Value.Trim() }
-            $pbMatch = [regex]::Match($content, "(?m)^[\s-]*project_base_name:\s*['""]?(.+?)['""]?\s*$")
-            if ($pbMatch.Success) { $projectBaseName = $pbMatch.Groups[1].Value.Trim() }
-          } else {
-            Write-Host "repo_config.yaml not found at $cfgPath. Using defaults."
-          }
-          "capacity_name=$capacityName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "entra_object_id=$entraObjectId" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "project_base_name=$projectBaseName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          Write-Host "Loaded capacity=$capacityName, admin_group=$entraObjectId, project_base_name=$projectBaseName"
-      
       - name: Update workspace configuration
         run: |
           $newWorkspaceName = $env:FOS_FEATURE_WORKSPACE
