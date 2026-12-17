@@ -1,0 +1,228 @@
+{
+  "sources": [
+    {
+      "id": "1a89b448-ae7b-444a-af41-8a981ca12fc2",
+      "name": "Trial-20261021T092505Z-F1bXGr59U6vMHfLiakSrQ-FTL64",
+      "type": "FabricCapacityOverviewEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "ad53ff6c-f1d0-40c8-98de-cb80762f5a6e",
+        "includedEventTypes": [
+          "Microsoft.Fabric.Capacity.State",
+          "Microsoft.Fabric.Capacity.Summary"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "1ff41d2b-1d70-474a-a935-b63dc6cea4f0",
+      "name": "demo20261124-F4-operation",
+      "type": "FabricCapacityOperationEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "944fc014-4e7e-47ac-94fc-9c35ca7c41c7",
+        "includedEventTypes": [
+          "Microsoft.Fabric.CapacityOperationEvents.Operation"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "5e3649d1-29f4-4ffb-8671-6f6c59daf4e3",
+      "name": "keth20261120-F8-operation",
+      "type": "FabricCapacityOperationEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "40650647-0c5f-4a9b-8723-4f0a0c82a0cc",
+        "includedEventTypes": [
+          "Microsoft.Fabric.CapacityOperationEvents.Operation"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "6461f533-19ae-4cf4-aa37-414273e38b12",
+      "name": "kethfabricsc-F16",
+      "type": "FabricCapacityOverviewEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "4f76d9f9-395c-44c2-9746-dfb2a2b1b03a",
+        "includedEventTypes": [
+          "Microsoft.Fabric.Capacity.State",
+          "Microsoft.Fabric.Capacity.Summary"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "8b552501-3882-48bb-ab69-9f84a53f17ba",
+      "name": "kethfabricsc-F16-operation",
+      "type": "FabricCapacityOperationEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "4f76d9f9-395c-44c2-9746-dfb2a2b1b03a",
+        "includedEventTypes": [
+          "Microsoft.Fabric.CapacityOperationEvents.Operation"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "9e87ecb5-1dd7-46bd-abd2-48eb4fd30d59",
+      "name": "demo20261124-F4",
+      "type": "FabricCapacityOverviewEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "944fc014-4e7e-47ac-94fc-9c35ca7c41c7",
+        "includedEventTypes": [
+          "Microsoft.Fabric.Capacity.State",
+          "Microsoft.Fabric.Capacity.Summary"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "c9edf4c4-c354-48e9-a9f0-03101e2d1911",
+      "name": "Trial-20261021T092505Z-F1bXGr59U6vMHfLiakSrQ-FTL64-operation",
+      "type": "FabricCapacityOperationEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "ad53ff6c-f1d0-40c8-98de-cb80762f5a6e",
+        "includedEventTypes": [
+          "Microsoft.Fabric.CapacityOperationEvents.Operation"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "d50f053d-c80f-4b5d-a76d-53573b38b6c0",
+      "name": "keth20261120-F8",
+      "type": "FabricCapacityOverviewEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "40650647-0c5f-4a9b-8723-4f0a0c82a0cc",
+        "includedEventTypes": [
+          "Microsoft.Fabric.Capacity.State",
+          "Microsoft.Fabric.Capacity.Summary"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "d904d735-f93e-46f7-a968-a0d24899ffd5",
+      "name": "kethncu-F2-operation",
+      "type": "FabricCapacityOperationEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "1b43daa4-a3e1-40cb-ad2f-e887027a1859",
+        "includedEventTypes": [
+          "Microsoft.Fabric.CapacityOperationEvents.Operation"
+        ],
+        "filters": []
+      }
+    },
+    {
+      "id": "e8ce8200-de8f-4d33-a569-70dc1844a21b",
+      "name": "kethncu-F2",
+      "type": "FabricCapacityOverviewEvents",
+      "properties": {
+        "eventScope": "Capacity",
+        "capacityId": "1b43daa4-a3e1-40cb-ad2f-e887027a1859",
+        "includedEventTypes": [
+          "Microsoft.Fabric.Capacity.State",
+          "Microsoft.Fabric.Capacity.Summary"
+        ],
+        "filters": []
+      }
+    }
+  ],
+  "destinations": [
+    {
+      "id": "4ffaf708-517e-4b73-9d39-5bd2d11ad2fc",
+      "name": "CustomOutput",
+      "type": "CustomEndpoint",
+      "properties": {},
+      "inputNodes": [
+        {
+          "name": "CapacityEvents-stream"
+        }
+      ],
+      "inputSchemas": [
+        {
+          "name": "CapacityEvents-stream",
+          "schema": {
+            "columns": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "69e4b617-3596-4ca2-a7af-d3947bc7a9cc",
+      "name": "Eventhouse",
+      "type": "Eventhouse",
+      "properties": {
+        "dataIngestionMode": "DirectIngestion",
+        "workspaceId": "1661ceef-7a63-4dc6-ad64-e0eb542bc4d3",
+        "itemId": "0191f56b-7798-48f8-b94d-17bca727895b",
+        "tableName": "CapacityEventsRaw",
+        "connectionName": "CapacityEvents",
+        "mappingRuleName": "CapacityEventsRaw_mapping"
+      },
+      "inputNodes": [
+        {
+          "name": "CapacityEvents-stream"
+        }
+      ],
+      "inputSchemas": [
+        {
+          "name": "CapacityEvents-stream",
+          "schema": {
+            "columns": []
+          }
+        }
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "id": "34c86e78-855b-4780-a57f-d3e4b5f2070e",
+      "name": "CapacityEvents-stream",
+      "type": "DefaultStream",
+      "properties": {},
+      "inputNodes": [
+        {
+          "name": "demo20261124-F4"
+        },
+        {
+          "name": "demo20261124-F4"
+        },
+        {
+          "name": "keth20261120-F8"
+        },
+        {
+          "name": "keth20261120-F8"
+        },
+        {
+          "name": "kethfabricsc-F16"
+        },
+        {
+          "name": "kethfabricsc-F16"
+        },
+        {
+          "name": "kethncu-F2"
+        },
+        {
+          "name": "kethncu-F2"
+        },
+        {
+          "name": "Trial-20261021T092505Z-F1bXGr59U6vMHfLiakSrQ-FTL64"
+        },
+        {
+          "name": "Trial-20261021T092505Z-F1bXGr59U6vMHfLiakSrQ-FTL64"
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "compatibilityLevel": "1.0"
+}
