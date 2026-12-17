@@ -16,3 +16,8 @@ modules:
   - id: cost-allocation
     enabled: false
     order: 30
+  # Capture the Fabric definitions without adding unvalidated bindings to releases.
+  - id: capacity-utilization
+    enabled: false
+    export_only: true
+    order: 40

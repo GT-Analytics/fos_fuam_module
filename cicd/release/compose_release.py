@@ -297,6 +297,8 @@ def _select_modules(repo_root, declared_modules, selected_modules):
         pending = list(selected_ids)
         while pending:
             module_id = pending.pop()
+            if modules_by_id[module_id].get("export_only"):
+                raise CompositionError(f"Module '{module_id}' is export-only and cannot be deployed")
             manifest = _load_yaml(
                 repo_root / "config" / "modules" / module_id / "module.yaml"
             )
@@ -309,6 +311,9 @@ def _select_modules(repo_root, declared_modules, selected_modules):
                     selected_ids.add(dependency)
                     pending.append(dependency)
 
+    export_only = {module_id for module_id in selected_ids if modules_by_id[module_id].get("export_only")}
+    if export_only:
+        raise CompositionError(f"Export-only modules cannot be deployed: {sorted(export_only)}")
     return sorted(
         (modules_by_id[module_id] for module_id in selected_ids),
         key=lambda module: (module.get("order", 0), module["id"]),

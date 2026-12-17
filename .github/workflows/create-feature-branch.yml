@@ -145,6 +145,10 @@ jobs:
             }
             Write-Host "Updating $itemConfigFile..."
             $itemContent = Get-Content $itemConfigFile -Raw -Encoding UTF8
+            if ($itemContent -match '(?m)^source_folder:') {
+              Write-Host "Keeping the fixed export workspace for module: $moduleId"
+              continue
+            }
             $itemPattern = "(?m)^workspace:\s*.*$"
             $itemReplacement = "workspace: '$newWorkspaceName'"
             $updatedItemContent = $itemContent -replace $itemPattern, $itemReplacement

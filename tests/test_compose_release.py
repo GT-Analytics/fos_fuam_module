@@ -108,6 +108,19 @@ class ComposeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(CompositionError, "both provide source item"):
             compose_release(self.root, self.root / "output")
 
+    def test_export_only_module_is_not_deployable(self):
+        self.add_module("first", "First.Notebook")
+        self.write_release("first")
+        release_path = self.root / "config" / "release.yaml"
+        release = yaml.safe_load(release_path.read_text(encoding="utf-8"))
+        release["modules"].append({"id": "capture", "enabled": False, "export_only": True})
+        release_path.write_text(yaml.safe_dump(release), encoding="utf-8")
+        (self.root / "config" / "modules" / "capture").mkdir()
+
+        self.assertEqual(compose_release(self.root, self.root / "default")["modules"], ["first"])
+        with self.assertRaisesRegex(CompositionError, "export-only"):
+            compose_release(self.root, self.root / "explicit", selected_modules=["capture"])
+
     def test_selected_module_excludes_other_enabled_modules(self):
         self.add_module("first", "First.Notebook")
         self.add_module("second", "Second.Notebook")

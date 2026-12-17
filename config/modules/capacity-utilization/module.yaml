@@ -1,0 +1,5 @@
+schema_version: 1
+id: capacity-utilization
+display_name: Capacity Utilization
+version: 0.1.0
+dependencies: []

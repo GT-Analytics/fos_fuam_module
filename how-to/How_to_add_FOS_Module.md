@@ -133,6 +133,12 @@ Refresh a module's exported Fabric items with:
 python cicd/export_module.py --module <module-id>
 ```
 
+### Capacity Utilization
+
+On `feature/fos_v_0_9`, **Actions > Update FOS Resources > Run workflow > capacity-utilization** reads `fpm-capacity-events` from `FOS#fos_v_0_9`. It discovers the items in all subfolders and any databases attached to the discovered eventhouses. Item IDs and types distinguish items with the same display name. The export writes the full inventory to `config/modules/capacity-utilization/inventory.json` and the raw definitions to `src/modules/capacity-utilization/<type>/<item-id>/`.
+
+The workflow previews by default: it validates the export without committing. To review definitions yourself, run `python cicd\export_module.py --module capacity-utilization` locally with Fabric CLI authenticated to the source tenant. Review the files for embedded credentials and tenant-specific settings before selecting **publish_definitions** in the workflow. The module is export-only, not deployable: data, connections, and cross-workspace bindings are not migrated by this update.
+
 `current_fos_version.json` is module release metadata and is not copied into the temporary deployment payload. Other data filenames must be unique across modules unless their contents are identical.
 
 ## Validation

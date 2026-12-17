@@ -7,7 +7,11 @@ import re
 import subprocess
 import hashlib
 import stat, errno
+from pathlib import Path
+
 import yaml
+
+from export_folder import FolderExportError, export_folder
 
 parser = argparse.ArgumentParser(description="Export one FOS module from Fabric")
 parser.add_argument("--module", required=True, help="Module ID under cicd/modules")
@@ -27,6 +31,13 @@ if not os.path.isfile(config_path):
 
 with open(config_path, 'r') as file:
         config = yaml.safe_load(file)
+
+if "source_folder" in config:
+    try:
+        export_folder(Path(base_path), module_id, config["workspace"], config["source_folder"])
+    except FolderExportError as error:
+        parser.exit(1, f"Module '{module_id}' export failed: {error}\n")
+    raise SystemExit(0)
 
 #print(config)
 
