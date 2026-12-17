@@ -1,0 +1,174 @@
+name: Sync Module from Upstream
+
+# Detects new commits of the standalone solution a FOS module is derived from (for example
+# Fabric Cost Analysis in microsoft/fabric-toolbox), applies the safe updates to a sync/* branch
+# and opens a pull request that lists what changed and what needs a human decision.
+# Documentation: how-to/How_to_sync_upstream_module.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      module_id:
+        description: 'Module to synchronize (needs cicd/modules/<id>/upstream.yaml)'
+        required: true
+        type: choice
+        options:
+          - cost-analysis
+        default: cost-analysis
+      upstream_ref:
+        description: 'Upstream branch, tag or commit to sync to (default: ref of the manifest)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Only report what would change (no branch, no pull request)'
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    - cron: '0 6 * * 1'  # every Monday at 06:00 UTC
+
+env:
+  MODULE_ID: ${{ github.event.inputs.module_id || 'cost-analysis' }}
+  PYTHON_VERSION: '3.11'
+  PYTHONIOENCODING: 'utf-8'
+  PYTHONUTF8: '1'
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout FOS repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Read the upstream location from the manifest
+        id: upstream
+        run: |
+          set -euo pipefail
+          read -r REPO REF < <(python - <<'PY'
+          import os, yaml
+          manifest = yaml.safe_load(open(f"cicd/modules/{os.environ['MODULE_ID']}/upstream.yaml", encoding="utf-8"))
+          print(manifest["upstream"]["repository"], manifest["upstream"].get("ref", "main"))
+          PY
+          )
+          REPO_FULL_NAME="${REPO#https://github.com/}"
+          REPO_FULL_NAME="${REPO_FULL_NAME%.git}"
+          WANTED_REF="${{ github.event.inputs.upstream_ref }}"
+          echo "repository=$REPO_FULL_NAME" >> "$GITHUB_OUTPUT"
+          echo "ref=${WANTED_REF:-$REF}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the upstream repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.upstream.outputs.repository }}
+          ref: ${{ steps.upstream.outputs.ref }}
+          path: upstream-src
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Compare the pinned commit with upstream
+        id: status
+        run: |
+          set -uo pipefail
+          python cicd/upstream/sync_upstream.py status --module "$MODULE_ID" \
+            --upstream-repo upstream-src --ref HEAD --check | tee status.txt
+          CODE=${PIPESTATUS[0]}
+          if [ "$CODE" -eq 3 ]; then
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+          elif [ "$CODE" -eq 0 ]; then
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+          else
+            exit "$CODE"
+          fi
+          {
+            echo "### Upstream status for \`$MODULE_ID\`"
+            echo '```'
+            cat status.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply the safe updates
+        id: apply
+        if: steps.status.outputs.behind == 'true'
+        run: |
+          set -uo pipefail
+          python cicd/upstream/sync_upstream.py apply --module "$MODULE_ID" \
+            --upstream-repo upstream-src --ref HEAD | tee apply.txt
+          CODE=${PIPESTATUS[0]}
+          # 2 = conflicts left for a human, everything else that is not 0 is a failure
+          if [ "$CODE" -ne 0 ] && [ "$CODE" -ne 2 ]; then
+            exit "$CODE"
+          fi
+          echo "conflicts=$([ "$CODE" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Sync report for \`$MODULE_ID\`"
+            cat "tmp/upstream-sync/$MODULE_ID/report.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate the result
+        if: steps.status.outputs.behind == 'true'
+        run: |
+          python -m unittest discover -s tests -p 'test_*.py' || echo "::warning::Validation failed, see the pull request for details"
+          python cicd/release/compose_release.py --output "$RUNNER_TEMP/fos-release"
+
+      - name: Upload the sync report
+        if: steps.status.outputs.behind == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-sync-${{ env.MODULE_ID }}
+          path: tmp/upstream-sync/${{ env.MODULE_ID }}
+
+      - name: Push a sync branch and open a pull request
+        if: steps.status.outputs.behind == 'true' && github.event.inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFLICTS: ${{ steps.apply.outputs.conflicts }}
+        run: |
+          set -euo pipefail
+          SHORT=$(git -C upstream-src rev-parse --short HEAD)
+          BRANCH="sync/${MODULE_ID}-${SHORT}"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A -- src config data docs cicd/modules
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git commit -m "Sync ${MODULE_ID} from upstream ${SHORT}" \
+                     -m "Upstream: $(git -C upstream-src config --get remote.origin.url)" \
+                     -m "Upstream commit: $(git -C upstream-src rev-parse HEAD)"
+          git push origin "$BRANCH"
+
+          {
+            echo "Automated synchronization of the \`${MODULE_ID}\` module with its upstream solution."
+            echo
+            cat "tmp/upstream-sync/${MODULE_ID}/report.md"
+            echo
+            if [ "$CONFLICTS" = "true" ]; then
+              echo "## Manual review required"
+              echo "Conflicting files were left untouched and the lock file was **not** moved."
+              echo "Resolve them on this branch (see the \`conflicts/\` folder of the workflow artifact),"
+              echo "then run \`python cicd/upstream/sync_upstream.py lock --module ${MODULE_ID} --upstream-repo <clone>\`."
+            fi
+          } > pr-body.md
+
+          ARGS=(--base main --head "$BRANCH" --title "Sync ${MODULE_ID} from upstream ${SHORT}" --body-file pr-body.md)
+          if [ "$CONFLICTS" = "true" ]; then ARGS+=(--draft); fi
+          gh pr create "${ARGS[@]}"

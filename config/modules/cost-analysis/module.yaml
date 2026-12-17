@@ -1,13 +1,15 @@
 schema_version: 1
 id: cost-analysis
 display_name: Fabric Cost Analysis
-version: 2026.05.26
+version: 2026.11.26
 dependencies: []
 
 source:
   repository: https://github.com/microsoft/fabric-toolbox
   path: monitoring/fabric-cost-analysis
   ref: main
+  commit: dd6455f3c9e4d84a8ab090bf7ddba03e0f76d821
+  synced_version: 2026.11.26
 
 shared_resources:
   uses:

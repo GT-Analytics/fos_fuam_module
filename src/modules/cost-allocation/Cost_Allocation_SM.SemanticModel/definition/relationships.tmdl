@@ -1,0 +1,44 @@
+relationship a1c9a4d9-d098-5512-a9c7-d6b30ea08047
+	relyOnReferentialIntegrity
+	fromColumn: item_allocation_daily.DateKey
+	toColumn: calendar.DateKey
+
+relationship 9041595f-486e-5248-98cf-273267dd22f6
+	relyOnReferentialIntegrity
+	fromColumn: item_allocation_daily.CapacityKey
+	toColumn: capacity.CapacityKey
+
+relationship 90f42f9f-a646-5ddc-97f8-bbab55c86fb1
+	relyOnReferentialIntegrity
+	fromColumn: item_allocation_daily.WorkspaceId
+	toColumn: workspace.WorkspaceId
+
+relationship d0b04795-9b86-5272-8dcc-286524f08224
+	relyOnReferentialIntegrity
+	fromColumn: item_allocation_daily.ItemId
+	toColumn: item.ItemId
+
+relationship da4de20d-4951-58bb-8e5a-37626c762f75
+	relyOnReferentialIntegrity
+	fromColumn: item_allocation_daily.BillingCurrency
+	toColumn: currency.BillingCurrency
+
+relationship dffb1a67-1529-5163-b68d-9adcc964c0b8
+	relyOnReferentialIntegrity
+	fromColumn: cost_pool_daily.DateKey
+	toColumn: calendar.DateKey
+
+relationship 50c725c5-3f53-5ff4-82b4-93747ece3e10
+	relyOnReferentialIntegrity
+	fromColumn: cost_pool_daily.CapacityKey
+	toColumn: capacity.CapacityKey
+
+relationship bbc6959f-7ed0-5de0-a345-f9510a9d0ba6
+	relyOnReferentialIntegrity
+	fromColumn: cost_pool_daily.PoolId
+	toColumn: cost_pool.PoolId
+
+relationship 4b2b5af3-5da4-5aba-94b4-a78a205687ba
+	relyOnReferentialIntegrity
+	fromColumn: cost_pool_daily.BillingCurrency
+	toColumn: currency.BillingCurrency

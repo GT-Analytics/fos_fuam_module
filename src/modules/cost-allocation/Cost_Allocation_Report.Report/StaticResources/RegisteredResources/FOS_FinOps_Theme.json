@@ -1,0 +1,80 @@
+{
+  "name": "FOS FinOps",
+  "dataColors": [
+    "#0E8F7E",
+    "#2F6FDE",
+    "#7A5BD6",
+    "#D4820A",
+    "#D9534F",
+    "#7A8FA1",
+    "#2AAA92",
+    "#1B5E8A"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#0F2A3D",
+  "tableAccent": "#0E8F7E",
+  "good": "#107C41",
+  "neutral": "#D4820A",
+  "bad": "#D9534F",
+  "maximum": "#7A5BD6",
+  "center": "#BBA9EC",
+  "minimum": "#E6DFF8",
+  "null": "#7A8FA1",
+  "textClasses": {
+    "callout": {
+      "fontSize": 22,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#0F2A3D"
+    },
+    "title": {
+      "fontSize": 11,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#0F2A3D"
+    },
+    "header": {
+      "fontSize": 9,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#0F2A3D"
+    },
+    "label": {
+      "fontSize": 9,
+      "fontFace": "Segoe UI",
+      "color": "#5B6B7A"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "title": [
+          {
+            "fontFamily": "Segoe UI Semibold",
+            "fontSize": 11,
+            "fontColor": {
+              "solid": {
+                "color": "#0F2A3D"
+              }
+            }
+          }
+        ],
+        "legend": [
+          {
+            "fontFamily": "Segoe UI",
+            "fontSize": 9
+          }
+        ],
+        "categoryAxis": [
+          {
+            "fontFamily": "Segoe UI",
+            "fontSize": 9
+          }
+        ],
+        "valueAxis": [
+          {
+            "fontFamily": "Segoe UI",
+            "fontSize": 9
+          }
+        ]
+      }
+    }
+  }
+}

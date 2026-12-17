@@ -1,0 +1,66 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "4215b814ac44384df309",
+  "displayName": "Capacity efficiency",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "objects": {
+    "background": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#F3F6F9'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "visualInteractions": [
+    {
+      "source": "a9cc0ca1537b4edf4f1c",
+      "target": "6633e9d74b8c15f708b2",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a9cc0ca1537b4edf4f1c",
+      "target": "79fefd16597c1d73f22b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "ed77ff0462dfa5214d42",
+      "target": "6633e9d74b8c15f708b2",
+      "type": "NoFilter"
+    },
+    {
+      "source": "ed77ff0462dfa5214d42",
+      "target": "79fefd16597c1d73f22b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "1d54fe0464460baa5dbf",
+      "target": "6633e9d74b8c15f708b2",
+      "type": "NoFilter"
+    },
+    {
+      "source": "1d54fe0464460baa5dbf",
+      "target": "79fefd16597c1d73f22b",
+      "type": "NoFilter"
+    }
+  ]
+}

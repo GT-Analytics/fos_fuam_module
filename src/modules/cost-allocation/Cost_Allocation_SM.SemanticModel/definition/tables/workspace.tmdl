@@ -1,0 +1,153 @@
+/// Workspace with its business unit and team. The business unit comes from config_workspace_mapping, then from the Fabric domain, otherwise Unmapped.
+table workspace
+	lineageTag: 72e03aa5-6347-50cf-84d6-85d0d706bdbc
+	sourceLineageTag: [allocation].[dim_workspace]
+
+	column WorkspaceId
+		dataType: string
+		isHidden
+		lineageTag: 0c1620ef-7fe6-5027-b7a6-1c4442b7bddb
+		sourceLineageTag: WorkspaceId
+		summarizeBy: none
+		sourceColumn: WorkspaceId
+
+		annotation SummarizationSetBy = Automatic
+
+	column WorkspaceName
+		dataType: string
+		lineageTag: 881a9eae-3346-5a6f-ad23-9d466f27c812
+		sourceLineageTag: WorkspaceName
+		summarizeBy: none
+		sourceColumn: WorkspaceName
+
+		annotation SummarizationSetBy = Automatic
+
+	column WorkspaceType
+		dataType: string
+		lineageTag: 7aa14ac8-02f8-5186-8857-fdc2432984be
+		sourceLineageTag: WorkspaceType
+		summarizeBy: none
+		sourceColumn: WorkspaceType
+
+		annotation SummarizationSetBy = Automatic
+
+	column WorkspaceState
+		dataType: string
+		lineageTag: cbb486ea-4eaa-52e2-8e7a-68043bd6f5eb
+		sourceLineageTag: WorkspaceState
+		summarizeBy: none
+		sourceColumn: WorkspaceState
+
+		annotation SummarizationSetBy = Automatic
+
+	column DomainName
+		dataType: string
+		lineageTag: 8848f96b-4281-5e7b-8dea-3585a713d7ce
+		sourceLineageTag: DomainName
+		summarizeBy: none
+		sourceColumn: DomainName
+
+		annotation SummarizationSetBy = Automatic
+
+	column SubDomainName
+		dataType: string
+		lineageTag: f6be1ea0-2cd8-5517-b758-4e443e758b1d
+		sourceLineageTag: SubDomainName
+		summarizeBy: none
+		sourceColumn: SubDomainName
+
+		annotation SummarizationSetBy = Automatic
+
+	column PrimaryTag
+		dataType: string
+		lineageTag: e01c623d-4c3e-5800-9ffd-40a0d6f29b67
+		sourceLineageTag: PrimaryTag
+		summarizeBy: none
+		sourceColumn: PrimaryTag
+
+		annotation SummarizationSetBy = Automatic
+
+	column TagCount
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 02fcdb52-98a6-5c98-bd8d-5dbe6a4e2c5e
+		sourceLineageTag: TagCount
+		summarizeBy: none
+		sourceColumn: TagCount
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Business unit used for chargeback: mapping table, else Fabric domain, else Unmapped.
+	column BusinessUnit
+		dataType: string
+		lineageTag: 809ac2b1-10f5-596b-9950-fe985b840a19
+		sourceLineageTag: BusinessUnit
+		summarizeBy: none
+		sourceColumn: BusinessUnit
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Team: mapping table, else Fabric sub domain, else Unmapped.
+	column Team
+		dataType: string
+		lineageTag: f76bf13c-ae17-54de-9d0b-cc9972f896ba
+		sourceLineageTag: Team
+		summarizeBy: none
+		sourceColumn: Team
+
+		annotation SummarizationSetBy = Automatic
+
+	column CostCenter
+		dataType: string
+		lineageTag: c97a8f89-83b3-56bc-98d7-6cbd6cccf92f
+		sourceLineageTag: CostCenter
+		summarizeBy: none
+		sourceColumn: CostCenter
+
+		annotation SummarizationSetBy = Automatic
+
+	/// MAPPING_TABLE, DOMAIN or NONE.
+	column MappingSource
+		dataType: string
+		lineageTag: 900338ad-bd7f-5935-a025-463c21e4a43b
+		sourceLineageTag: MappingSource
+		summarizeBy: none
+		sourceColumn: MappingSource
+
+		annotation SummarizationSetBy = Automatic
+
+	/// False for a workspace that FUAM does not know, and for the (unattributed) workspace.
+	column IsKnown
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 9af4840f-aa48-5b54-a02a-a05e68e881b0
+		sourceLineageTag: IsKnown
+		summarizeBy: none
+		sourceColumn: IsKnown
+
+		annotation SummarizationSetBy = Automatic
+
+	hierarchy 'Business hierarchy'
+		lineageTag: a8967a1c-b62a-598b-b87d-7e2172130b38
+
+		level BusinessUnit
+			lineageTag: afa06907-0bc3-531f-b904-d7a6597af2d2
+			column: BusinessUnit
+
+		level Team
+			lineageTag: 4b37a631-6cdd-56da-bc8c-46b4412bb44c
+			column: Team
+
+		level WorkspaceName
+			lineageTag: d6c71eff-f568-5c8a-b7fd-a25c97d612ec
+			column: WorkspaceName
+
+	partition workspace = entity
+		mode: directLake
+		source
+			entityName: dim_workspace
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

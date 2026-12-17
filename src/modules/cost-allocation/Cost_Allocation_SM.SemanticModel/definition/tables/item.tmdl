@@ -1,0 +1,62 @@
+/// Item (notebook, semantic model, warehouse, ...) that consumed capacity.
+table item
+	lineageTag: af3b910f-bd04-566b-9648-c40371b6724d
+	sourceLineageTag: [allocation].[dim_item]
+
+	column ItemId
+		dataType: string
+		isHidden
+		lineageTag: 7e935df7-d78d-5116-b955-aa39327b43ca
+		sourceLineageTag: ItemId
+		summarizeBy: none
+		sourceColumn: ItemId
+
+		annotation SummarizationSetBy = Automatic
+
+	column ItemName
+		dataType: string
+		lineageTag: a275b182-4290-5cdd-9098-2111c2d15086
+		sourceLineageTag: ItemName
+		summarizeBy: none
+		sourceColumn: ItemName
+
+		annotation SummarizationSetBy = Automatic
+
+	column ItemType
+		dataType: string
+		lineageTag: 0a86485a-2ebe-598f-8f84-1d3dadffbeba
+		sourceLineageTag: ItemType
+		summarizeBy: none
+		sourceColumn: ItemType
+
+		annotation SummarizationSetBy = Automatic
+
+	column WorkspaceId
+		dataType: string
+		isHidden
+		lineageTag: 260cdee4-5c67-542b-8c30-af4f040934b2
+		sourceLineageTag: WorkspaceId
+		summarizeBy: none
+		sourceColumn: WorkspaceId
+
+		annotation SummarizationSetBy = Automatic
+
+	/// False for an item that no longer exists in FUAM (deleted) or is unknown.
+	column IsActive
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: a2f301a6-54e8-556b-9ae6-3278879fc638
+		sourceLineageTag: IsActive
+		summarizeBy: none
+		sourceColumn: IsActive
+
+		annotation SummarizationSetBy = Automatic
+
+	partition item = entity
+		mode: directLake
+		source
+			entityName: dim_item
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

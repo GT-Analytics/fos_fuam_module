@@ -1,0 +1,105 @@
+/// Result of the checks of the last load. ERROR checks must pass, WARN checks point to cost or consumption that cannot be allocated and to configuration mistakes, INFO checks give coverage figures.
+table validation_results
+	lineageTag: d9c6ef31-84e8-5ddf-928f-aeaf7edbc135
+	sourceLineageTag: [allocation].[validation_results]
+
+	measure 'Failed Checks' = CALCULATE(COUNTROWS(validation_results), validation_results[Status] = "FAIL") + 0
+		formatString: 0
+		displayFolder: Data quality
+		lineageTag: 645b1411-767e-5d7e-a895-b44830d75ef2
+
+	measure 'Warning Checks' = CALCULATE(COUNTROWS(validation_results), validation_results[Status] = "WARN") + 0
+		formatString: 0
+		displayFolder: Data quality
+		lineageTag: 3b8fc2c6-c421-55dd-ad7f-be2ff541dd14
+
+	/// Errors: a check of severity ERROR failed, the numbers cannot be trusted. Warnings: some cost or consumption cannot be allocated, or a setting needs attention. OK: all checks passed.
+	measure 'Data Quality Status' = IF([Failed Checks] > 0, "Errors", IF([Warning Checks] > 0, "Warnings", "OK"))
+		displayFolder: Data quality
+		lineageTag: 5371da41-8d8d-5563-b106-bb1be9cdbd1d
+
+	column RunTimestamp
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 7e0e3a69-4f51-5844-b34e-3b9d7ad18441
+		sourceLineageTag: RunTimestamp
+		summarizeBy: none
+		sourceColumn: RunTimestamp
+
+		annotation SummarizationSetBy = Automatic
+
+	column CheckName
+		dataType: string
+		lineageTag: 6d2cfc62-4eb6-5780-87c3-43eb61085cbe
+		sourceLineageTag: CheckName
+		summarizeBy: none
+		sourceColumn: CheckName
+
+		annotation SummarizationSetBy = Automatic
+
+	column Severity
+		dataType: string
+		lineageTag: 0c88492a-c231-53a4-9148-16760d6d9ed8
+		sourceLineageTag: Severity
+		summarizeBy: none
+		sourceColumn: Severity
+
+		annotation SummarizationSetBy = Automatic
+
+	column Status
+		dataType: string
+		lineageTag: f50ce36e-3767-52e3-a104-31e372d4388d
+		sourceLineageTag: Status
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = Automatic
+
+	column Value
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 87b6fa11-854d-51af-bfc2-bbcaec7d4c9d
+		sourceLineageTag: Value
+		summarizeBy: none
+		sourceColumn: Value
+
+		annotation SummarizationSetBy = Automatic
+
+	column AffectedRows
+		dataType: int64
+		formatString: #,0
+		lineageTag: 38b0f08a-6bcc-5782-81b8-29c4c5c518f8
+		sourceLineageTag: AffectedRows
+		summarizeBy: none
+		sourceColumn: AffectedRows
+
+		annotation SummarizationSetBy = Automatic
+
+	column Detail
+		dataType: string
+		lineageTag: 5f34fd8d-a9ba-5797-b42e-a4dcf2b5e7ce
+		sourceLineageTag: Detail
+		summarizeBy: none
+		sourceColumn: Detail
+
+		annotation SummarizationSetBy = Automatic
+
+	column WindowFromDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8a038135-6554-5b44-adc9-2948dfbfb75b
+		sourceLineageTag: WindowFromDateKey
+		summarizeBy: none
+		sourceColumn: WindowFromDateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	partition validation_results = entity
+		mode: directLake
+		source
+			entityName: validation_results
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

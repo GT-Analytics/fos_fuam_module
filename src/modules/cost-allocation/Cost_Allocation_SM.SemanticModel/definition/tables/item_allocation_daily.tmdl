@@ -1,0 +1,318 @@
+/// Allocated cost per day, capacity, workspace and item. The cost is an allocation in proportion to the CU consumption, not an Azure bill.
+table item_allocation_daily
+	lineageTag: 40d031c2-77a2-5d62-812d-d8bd9894b34c
+	sourceLineageTag: [allocation].[fact_item_allocation_daily]
+
+	/// Text for the title or the footer of every page that shows allocated cost.
+	measure 'Allocation Notice' = "Allocated cost is a calculation: the Azure cost of the consumed capacity is spread over the workspaces and items in proportion to their CU consumption. It is not an Azure bill."
+		displayFolder: Allocated cost (calculated)
+		lineageTag: cadef9fe-1e3f-5745-96fb-bc993cfa67d3
+
+	/// False when a filter on the cost pools is active: the allocated cost is not split by cost pool, so the measures would repeat the same value for every pool.
+	measure 'Allocation Context Is Valid' = NOT (ISFILTERED(cost_pool) || ISFILTERED(cost_pool_daily))
+		isHidden
+		displayFolder: Data quality
+		lineageTag: 5430b084-7d80-5972-855b-095fce905512
+
+	/// Number of billing currencies of the allocated cost in the selection. The rows of consumption without cost have the placeholder currency (none) and carry no amount: they are not counted. Cost lines that have no billing currency have the currency (unknown), which counts as a currency of its own so that it is never added to another one.
+	measure 'Allocation Currency Count' = CALCULATE(DISTINCTCOUNT(item_allocation_daily[BillingCurrency]), item_allocation_daily[BillingCurrency] <> "(none)")
+		formatString: 0
+		isHidden
+		displayFolder: Data quality
+		lineageTag: 0073b3a6-df1b-563b-82a5-d1aee4ef66ad
+
+	/// The billing currency of the allocated cost in the selection when there is exactly one (used for the format of the amounts), blank otherwise.
+	measure 'Allocation Currency' = CALCULATE(SELECTEDVALUE(item_allocation_daily[BillingCurrency]), item_allocation_daily[BillingCurrency] <> "(none)")
+		isHidden
+		displayFolder: Data quality
+		lineageTag: 430beb64-cb6d-558b-a33b-de51df7733bb
+
+	/// Cost allocated to the workspaces and items of the selection: the cost of the consumed capacity spread in proportion to the CU consumption. It is a calculated allocation, not an Azure bill. Blank when the selection mixes billing currencies (the amounts are never added up) or is filtered by cost pool.
+	measure 'Allocated Cost' = IF(([Allocation Context Is Valid] && [Allocation Currency Count] <= 1), SUM(item_allocation_daily[AllocatedCost]))
+		displayFolder: Allocated cost (calculated)
+		lineageTag: 7d227d12-48b1-564f-9b78-8f68d859d085
+
+		formatStringDefinition =
+				SWITCH( [Allocation Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Informational: share of the idle capacity cost that the consumption of the selection would carry. It is not part of Allocated Cost unless the cost pool policy allocates idle capacity.
+	measure 'Idle Share Cost' = IF(([Allocation Context Is Valid] && [Allocation Currency Count] <= 1), SUM(item_allocation_daily[IdleShareCost]))
+		displayFolder: Allocated cost (calculated)
+		lineageTag: 479594e0-1005-503b-8f46-d28f46fb598d
+
+		formatStringDefinition =
+				SWITCH( [Allocation Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Allocated Cost plus the informational share of the idle capacity: what the selection would cost if the idle capacity were spread in proportion to the consumption as well.
+	measure 'Fully Loaded Cost' = [Allocated Cost] + [Idle Share Cost]
+		displayFolder: Allocated cost (calculated)
+		lineageTag: 3499743b-78a9-5c4d-ae76-191f3db2d60f
+
+		formatStringDefinition =
+				SWITCH( [Allocation Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Share of the allocated cost of the selection in the allocated cost of everything that is visible in the report.
+	measure 'Allocated Cost % of Total' = DIVIDE([Allocated Cost], CALCULATE([Allocated Cost], ALLSELECTED()))
+		formatString: 0.0%;-0.0%;0.0%
+		displayFolder: Allocated cost (calculated)
+		lineageTag: 1fccb952-805c-5e2a-bc00-1a922a70ab17
+
+	/// Allocated cost from the first day of the month to the last selected day.
+	measure 'Allocated Cost MTD' = TOTALMTD([Allocated Cost], 'calendar'[Date])
+		displayFolder: Allocated cost (calculated)
+		lineageTag: bdcb5e2b-1565-5de0-af5e-48045a9b0ccc
+
+		formatStringDefinition =
+				SWITCH( [Allocation Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// The billing currency of the allocated cost of the same days one month earlier when there is exactly one, blank otherwise. It formats Allocated Cost Previous Month and tells whether two periods can be compared.
+	measure 'Allocation Currency Previous Month' =
+
+			VAR _sameDaysOneMonthEarlier =
+			    SELECTCOLUMNS(VALUES('calendar'[Date]), "Date", EDATE('calendar'[Date], -1))
+			RETURN
+			    CALCULATE(
+			        [Allocation Currency],
+			        REMOVEFILTERS('calendar'),
+			        TREATAS(_sameDaysOneMonthEarlier, 'calendar'[Date])
+			    )
+		isHidden
+		displayFolder: Data quality
+		lineageTag: 946f0976-c99d-546b-9a67-f176fbb48c98
+
+	/// Allocated cost of the same days one month earlier: every selected day is moved back by one month, a day that does not exist in that month (the 31st) is moved to its last day. It works for any selection of days, contiguous or not. It is shown in the billing currency of that earlier period.
+	measure 'Allocated Cost Previous Month' =
+
+			VAR _sameDaysOneMonthEarlier =
+			    SELECTCOLUMNS(VALUES('calendar'[Date]), "Date", EDATE('calendar'[Date], -1))
+			RETURN
+			    CALCULATE(
+			        [Allocated Cost],
+			        REMOVEFILTERS('calendar'),
+			        TREATAS(_sameDaysOneMonthEarlier, 'calendar'[Date])
+			    )
+		displayFolder: Allocated cost (calculated)
+		lineageTag: 5748049a-2625-5c1e-9ca9-457af36e9426
+
+		formatStringDefinition =
+				SWITCH( [Allocation Currency Previous Month],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Change of the allocated cost compared with the same days one month earlier. Blank when one of the two periods has no cost or when the two periods are not billed in the same currency.
+	measure 'Allocated Cost MoM %' =
+
+			VAR _current = [Allocated Cost]
+			VAR _previous = [Allocated Cost Previous Month]
+			RETURN
+			    IF(
+			        NOT ISBLANK(_current) && NOT ISBLANK(_previous) && [Allocation Currency] = [Allocation Currency Previous Month],
+			        DIVIDE(_current - _previous, _previous)
+			    )
+		formatString: 0.0%;-0.0%;0.0%
+		displayFolder: Allocated cost (calculated)
+		lineageTag: fd0e5584-ee34-5d98-8bdb-a616e7678b8c
+
+	/// Allocated cost divided by the CU-hours consumed (the CU (s) of the capacity metrics divided by 3600).
+	measure 'Allocated Cost per CU-hour' = DIVIDE([Allocated Cost], [Consumption CU-hours])
+		displayFolder: Allocated cost (calculated)
+		lineageTag: 9b06ff12-dd24-5294-840f-de8687f75f33
+
+		formatStringDefinition =
+				SWITCH( [Allocation Currency],
+				    "USD", "\$#,0.0000;(\$#,0.0000);\$#,0.0000",
+				    "EUR", "\€#,0.0000;(\€#,0.0000);\€#,0.0000",
+				    "GBP", "\£#,0.0000;(\£#,0.0000);\£#,0.0000",
+				    "#,0.0000;(#,0.0000);#,0.0000")
+
+	/// CU seconds consumed, as reported by the Fabric Capacity Metrics app (FUAM). Blank when a filter on the cost pools is active.
+	measure 'Consumption CU (s)' = IF([Allocation Context Is Valid], SUM(item_allocation_daily[ConsumptionCU]))
+		formatString: #,0
+		displayFolder: Consumption
+		lineageTag: c887077b-13f4-5042-95ed-322f0847ef09
+
+	/// CU hours consumed (CU seconds divided by 3600).
+	measure 'Consumption CU-hours' = DIVIDE([Consumption CU (s)], 3600)
+		formatString: #,0.0
+		displayFolder: Consumption
+		lineageTag: a7a6cdc4-b150-5bbc-9ce1-579f25eeee9c
+
+	/// Number of workspaces that consumed capacity in the selection.
+	measure 'Active Workspaces' = IF([Allocation Context Is Valid], CALCULATE(DISTINCTCOUNT(item_allocation_daily[WorkspaceId]), item_allocation_daily[WorkspaceId] <> "(unattributed)"))
+		formatString: 0
+		displayFolder: Consumption
+		lineageTag: f4a2c581-b43c-5a75-831b-49aebb99eac4
+
+	/// Number of items that consumed capacity in the selection.
+	measure 'Active Items' = IF([Allocation Context Is Valid], CALCULATE(DISTINCTCOUNT(item_allocation_daily[ItemId]), item_allocation_daily[ItemId] <> "(unknown)"))
+		formatString: 0
+		displayFolder: Consumption
+		lineageTag: daed89dc-1efb-5eb1-900b-7fd0f8599fb7
+
+	/// CU consumption of days or capacities that have no cost to allocate: cost not exported yet, nothing in an allocatable cost pool that day, capacity not billed through an Azure Fabric resource, or capacity that could not be mapped to its Azure resource.
+	measure 'Consumption CU (s) without Cost' = IF(NOT ISBLANK([Consumption CU (s)]), CALCULATE([Consumption CU (s)], item_allocation_daily[CostStatus] <> "ALLOCATED") + 0)
+		formatString: #,0
+		displayFolder: Data quality
+		lineageTag: 10f43109-98dc-5426-993d-0ee282af375e
+
+	/// Share of the CU consumption that the capacity metrics cannot attribute to a workspace. It receives its share of the cost as the workspace (unattributed).
+	measure 'Unattributed Consumption %' = DIVIDE(CALCULATE([Consumption CU (s)], item_allocation_daily[WorkspaceId] = "(unattributed)") + 0, [Consumption CU (s)])
+		formatString: 0.0%;-0.0%;0.0%
+		displayFolder: Data quality
+		lineageTag: 7feac416-f3f1-5ed3-92bb-36539b059989
+
+	/// Shown when the selection mixes billing currencies, or when the cost of the selection has no billing currency.
+	measure 'Currency Warning' =
+
+			VAR _several = [Allocation Currency Count] > 1 || [Azure Currency Count] > 1
+			VAR _unknown = [Allocation Currency] = "(unknown)" || [Azure Currency] = "(unknown)"
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        _several, "Several billing currencies (or cost without a billing currency) in the selection: the amounts are blank because they must not be added up, filter or split by currency",
+			        _unknown, "The cost of the selection has no billing currency",
+			        BLANK()
+			    )
+		displayFolder: Data quality
+		lineageTag: d9d92fea-cb04-5498-aa27-f43336337cc5
+
+	column DateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 9298457f-0afe-5240-a294-23106d1611fb
+		sourceLineageTag: DateKey
+		summarizeBy: none
+		sourceColumn: DateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column CapacityKey
+		dataType: string
+		isHidden
+		lineageTag: b52000f8-4df6-566a-a545-a43d6193ae96
+		sourceLineageTag: CapacityKey
+		summarizeBy: none
+		sourceColumn: CapacityKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column WorkspaceId
+		dataType: string
+		isHidden
+		lineageTag: 7304b553-3cd1-5607-9b9a-0b10a7d74266
+		sourceLineageTag: WorkspaceId
+		summarizeBy: none
+		sourceColumn: WorkspaceId
+
+		annotation SummarizationSetBy = Automatic
+
+	column ItemId
+		dataType: string
+		isHidden
+		lineageTag: bd986722-008f-5277-94d4-6806a9003aec
+		sourceLineageTag: ItemId
+		summarizeBy: none
+		sourceColumn: ItemId
+
+		annotation SummarizationSetBy = Automatic
+
+	column ItemKind
+		dataType: string
+		lineageTag: a017d44f-04b1-5ab3-bcb8-28e3c7e8b1d4
+		sourceLineageTag: ItemKind
+		summarizeBy: none
+		sourceColumn: ItemKind
+
+		annotation SummarizationSetBy = Automatic
+
+	column BillingCurrency
+		dataType: string
+		isHidden
+		lineageTag: 9c448d07-f3da-5736-8545-57222dcc17e6
+		sourceLineageTag: BillingCurrency
+		summarizeBy: none
+		sourceColumn: BillingCurrency
+
+		annotation SummarizationSetBy = Automatic
+
+	column ConsumptionCU
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: 6f501f0e-fedf-555b-b007-857990bf7479
+		sourceLineageTag: ConsumptionCU
+		summarizeBy: none
+		sourceColumn: ConsumptionCU
+
+		annotation SummarizationSetBy = Automatic
+
+	column ConsumptionShare
+		dataType: double
+		isHidden
+		formatString: 0.00%
+		lineageTag: 61610da0-6e4f-5073-893d-8708fd0d5c7d
+		sourceLineageTag: ConsumptionShare
+		summarizeBy: none
+		sourceColumn: ConsumptionShare
+
+		annotation SummarizationSetBy = Automatic
+
+	column AllocatedCost
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: b257843d-bafb-5ff1-ba81-51e075dfce0c
+		sourceLineageTag: AllocatedCost
+		summarizeBy: none
+		sourceColumn: AllocatedCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column IdleShareCost
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: 9ea12530-8f54-591a-9b47-ec40e9abc512
+		sourceLineageTag: IdleShareCost
+		summarizeBy: none
+		sourceColumn: IdleShareCost
+
+		annotation SummarizationSetBy = Automatic
+
+	/// ALLOCATED, NO_COST (consumption of a day without cost), NO_ALLOCATABLE_COST (the day has cost, but none of it is in a pool that the policy allocates) or UNMAPPED_CAPACITY (capacity that has no Azure cost).
+	column CostStatus
+		dataType: string
+		lineageTag: 4c788292-47b8-52e8-830f-d4c4c146955b
+		sourceLineageTag: CostStatus
+		summarizeBy: none
+		sourceColumn: CostStatus
+
+		annotation SummarizationSetBy = Automatic
+
+	partition item_allocation_daily = entity
+		mode: directLake
+		source
+			entityName: fact_item_allocation_daily
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table

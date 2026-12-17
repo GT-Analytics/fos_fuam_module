@@ -1,0 +1,292 @@
+/// Azure cost per day, capacity and cost pool with the part that was allocated to items and the part that was not. The effective and billed costs are the actual Azure figures of the Cost Analysis module.
+table cost_pool_daily
+	lineageTag: 0dc631af-e5e6-5d89-8005-8e701c852642
+	sourceLineageTag: [allocation].[fact_cost_pool_daily]
+
+	/// False when a filter on workspaces or items is active: the Azure cost is not split by workspace or item, so the measures would repeat the same value for every workspace or item.
+	measure 'Azure Context Is Valid' = NOT (ISFILTERED('workspace') || ISFILTERED('item') || ISFILTERED(item_allocation_daily))
+		isHidden
+		displayFolder: Data quality
+		lineageTag: c8ab6251-6174-5329-8391-0062ed2ea46d
+
+	/// Number of billing currencies of the Azure cost in the selection.
+	measure 'Azure Currency Count' = DISTINCTCOUNT(cost_pool_daily[BillingCurrency])
+		formatString: 0
+		isHidden
+		displayFolder: Data quality
+		lineageTag: 13f528d3-3d7f-5799-9051-62bba35e087e
+
+	/// The billing currency of the Azure cost in the selection when there is exactly one (used for the format of the amounts), blank otherwise.
+	measure 'Azure Currency' = SELECTEDVALUE(cost_pool_daily[BillingCurrency])
+		isHidden
+		displayFolder: Data quality
+		lineageTag: 851a227a-6068-5a50-ab50-aef1aafae8cd
+
+	/// Effective cost of the Microsoft.Fabric service exported by Azure Cost Management (Cost Analysis module), before any allocation. This is the actual cost; the allocated figures of this model are a calculation based on it. Blank when the selection mixes billing currencies or is filtered by workspace or item.
+	measure 'Azure Effective Cost' = IF(([Azure Context Is Valid] && [Azure Currency Count] <= 1), SUM(cost_pool_daily[EffectiveCost]))
+		displayFolder: Azure cost (actual)
+		lineageTag: e3927ca7-2f49-5778-993b-fea2f64f90be
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Billed cost (cash view) of the Microsoft.Fabric service. A reservation purchase, for example, is billed when it is bought. Shown for reconciliation; the allocation uses the effective cost.
+	measure 'Azure Billed Cost' = IF(([Azure Context Is Valid] && [Azure Currency Count] <= 1), SUM(cost_pool_daily[BilledCost]))
+		displayFolder: Azure cost (actual)
+		lineageTag: e73134b7-0aff-5cb4-8a07-418e0317a8e9
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Part of the Azure effective cost that was allocated to workspaces and items.
+	measure 'Azure Cost Allocated to Items' = IF(([Azure Context Is Valid] && [Azure Currency Count] <= 1), SUM(cost_pool_daily[AllocatedCost]))
+		displayFolder: Reconciliation
+		lineageTag: ae18313f-c169-5953-9449-d33e96e304b0
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Part of the Azure effective cost that was not allocated: idle capacity, pools that are not allocatable, days without consumption, capacities that could not be mapped. See UnallocatedReason.
+	measure 'Azure Cost Not Allocated' = IF(([Azure Context Is Valid] && [Azure Currency Count] <= 1), SUM(cost_pool_daily[UnallocatedCost]))
+		displayFolder: Reconciliation
+		lineageTag: 93d39122-8f2c-5861-8436-0aec4febadb2
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Share of the Azure effective cost that is allocated to workspaces and items.
+	measure 'Allocation Coverage %' = DIVIDE([Azure Cost Allocated to Items], [Azure Effective Cost])
+		formatString: 0.0%;-0.0%;0.0%
+		displayFolder: Reconciliation
+		lineageTag: 67492b4f-af15-55df-9247-2342a0624825
+
+	/// Azure cost of the capacity units that were consumed by workloads (the meters included in the capacity price, except the compute pool meter). Blank when the selection mixes billing currencies, whatever the pool: the currency is checked before the pool is chosen.
+	measure 'Used Capacity Cost' = IF([Azure Currency Count] <= 1, CALCULATE([Azure Effective Cost], cost_pool[PoolId] = "CAPACITY_USED"))
+		displayFolder: Azure cost (actual)
+		lineageTag: fbdad445-7f7b-521e-b218-b14c079df23a
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Azure cost of the capacity that was paid but not consumed (compute pool meter). Blank when the selection mixes billing currencies, whatever the pool.
+	measure 'Idle Capacity Cost' = IF([Azure Currency Count] <= 1, CALCULATE([Azure Effective Cost], cost_pool[PoolId] = "CAPACITY_IDLE"))
+		displayFolder: Azure cost (actual)
+		lineageTag: 1e0dd7a9-b165-55b3-8770-34970b4c6ba2
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Share of the capacity cost (consumed plus idle) that was not consumed. Blank when the selection mixes billing currencies.
+	measure 'Idle Capacity %' = IF([Azure Currency Count] <= 1, DIVIDE([Idle Capacity Cost], [Used Capacity Cost] + [Idle Capacity Cost]))
+		formatString: 0.0%;-0.0%;0.0%
+		displayFolder: Azure cost (actual)
+		lineageTag: af2ec9d9-ddb4-540b-9c50-4bb607cf5f8a
+
+	/// Must be 0: every unit of Azure cost is either allocated or shown as not allocated. Blank when the selection cannot be compared (several currencies, filter by workspace or item).
+	measure 'Reconciliation Difference' = [Azure Effective Cost] - [Azure Cost Allocated to Items] - [Azure Cost Not Allocated]
+		displayFolder: Reconciliation
+		lineageTag: 031071ea-64f8-5347-91f2-92c0b5eb0f93
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// Must be 0: the cost allocated to the items equals the allocated cost of the cost pools. Blank when a filter that only applies to one of the two fact tables is active (workspace, item, cost pool or a column of the facts), when the selection mixes billing currencies, or when one of the two amounts is blank: a blank is never read as 0.
+	measure 'Item vs Pool Allocation Difference' =
+
+			VAR _items = [Allocated Cost]
+			VAR _pools = [Azure Cost Allocated to Items]
+			RETURN
+			    IF(
+			        [Allocation Context Is Valid] && [Azure Context Is Valid] && NOT (ISFILTERED(cost_pool_daily) || ISFILTERED(item_allocation_daily))
+			            && NOT ISBLANK(_items) && NOT ISBLANK(_pools),
+			        _items - _pools
+			    )
+		displayFolder: Reconciliation
+		lineageTag: 8e92e69f-95a4-526b-8180-dc9fef533a55
+
+		formatStringDefinition =
+				SWITCH( [Azure Currency],
+				    "USD", "\$#,0.00;(\$#,0.00);\$#,0.00",
+				    "EUR", "\€#,0.00;(\€#,0.00);\€#,0.00",
+				    "GBP", "\£#,0.00;(\£#,0.00);\£#,0.00",
+				    "#,0.00;(#,0.00);#,0.00")
+
+	/// OK when the two reconciliation differences are 0 (within 0.01), CHECK when they are not, Not comparable when the selection cannot be reconciled (no data, several currencies, filter by workspace, item or cost pool).
+	measure 'Reconciliation Status' =
+
+			VAR _pools = [Reconciliation Difference]
+			VAR _items = [Item vs Pool Allocation Difference]
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        ISBLANK(_pools) || ISBLANK(_items), "Not comparable",
+			        ABS(_pools) < 0.01 && ABS(_items) < 0.01, "OK",
+			        "CHECK"
+			    )
+		displayFolder: Reconciliation
+		lineageTag: 7ffe7107-9870-5e88-bada-46641a10c153
+
+	column DateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 35fc4077-f0c0-59cb-b871-f6ae569a3ed6
+		sourceLineageTag: DateKey
+		summarizeBy: none
+		sourceColumn: DateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column CapacityKey
+		dataType: string
+		isHidden
+		lineageTag: 7be83d93-73ec-5cd6-a6ce-087e12f007cf
+		sourceLineageTag: CapacityKey
+		summarizeBy: none
+		sourceColumn: CapacityKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column ResourceKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3d034159-04ce-586e-ac5b-fbd4a3d7a240
+		sourceLineageTag: ResourceKey
+		summarizeBy: none
+		sourceColumn: ResourceKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column SubscriptionKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3e12a707-b845-5290-be46-c0d2bbd7f13e
+		sourceLineageTag: SubscriptionKey
+		summarizeBy: none
+		sourceColumn: SubscriptionKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column BillingCurrency
+		dataType: string
+		isHidden
+		lineageTag: 50da9f29-38fb-5271-859e-ad9f434d9b43
+		sourceLineageTag: BillingCurrency
+		summarizeBy: none
+		sourceColumn: BillingCurrency
+
+		annotation SummarizationSetBy = Automatic
+
+	column PoolId
+		dataType: string
+		isHidden
+		lineageTag: af5bb761-4c45-5313-86e7-004cdca11c12
+		sourceLineageTag: PoolId
+		summarizeBy: none
+		sourceColumn: PoolId
+
+		annotation SummarizationSetBy = Automatic
+
+	column EffectiveCost
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: a95d06a0-a2af-54fe-bba8-dbc0e5e9c4e9
+		sourceLineageTag: EffectiveCost
+		summarizeBy: none
+		sourceColumn: EffectiveCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column BilledCost
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: e856961c-8c87-5a53-b5d1-21f68de95770
+		sourceLineageTag: BilledCost
+		summarizeBy: none
+		sourceColumn: BilledCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column AllocatedCost
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: 8f45254b-124b-534c-ae24-5d22dd433f78
+		sourceLineageTag: AllocatedCost
+		summarizeBy: none
+		sourceColumn: AllocatedCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column UnallocatedCost
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: b4674b9c-f28c-5835-a6b9-d2654ceab044
+		sourceLineageTag: UnallocatedCost
+		summarizeBy: none
+		sourceColumn: UnallocatedCost
+
+		annotation SummarizationSetBy = Automatic
+
+	/// POLICY (the pool is not allocatable), NO_CONSUMPTION (no CU consumption that day), UNMAPPED_CAPACITY (no FUAM capacity) or NON_CAPACITY_RESOURCE.
+	column UnallocatedReason
+		dataType: string
+		lineageTag: c4598db5-bac9-5be4-b576-741cbc2e9838
+		sourceLineageTag: UnallocatedReason
+		summarizeBy: none
+		sourceColumn: UnallocatedReason
+
+		annotation SummarizationSetBy = Automatic
+
+	column LineCount
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2942362c-4af1-534e-ae70-a427ae04748e
+		sourceLineageTag: LineCount
+		summarizeBy: none
+		sourceColumn: LineCount
+
+		annotation SummarizationSetBy = Automatic
+
+	partition cost_pool_daily = entity
+		mode: directLake
+		source
+			entityName: fact_cost_pool_daily
+			schemaName: allocation
+			expressionSource: DatabaseQuery
+
+	annotation PBI_ResultType = Table
