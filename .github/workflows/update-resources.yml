@@ -8,10 +8,16 @@ on:
         required: true
         type: choice
         options:
+          - core
           - admin-monitoring
           - cost-analysis
           - cost-allocation
+          - capacity-utilization
         default: admin-monitoring
+      publish_definitions:
+        description: 'Capacity Utilization only: commit raw definitions after reviewing them for secrets'
+        type: boolean
+        default: false
   #schedule:
   #  - cron: '0 6 * * 1'  # Run every Monday at 6 AM UTC
   #push:
@@ -71,7 +77,12 @@ jobs:
       
       - name: Run FOS Get Resources Script
         run: |
-          python cicd/export_module.py --module ${{ env.MODULE_ID }}
+          python cicd/export_module.py --module "$env:MODULE_ID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:MODULE_ID -eq 'capacity-utilization') {
+            python -m cicd.release.deploy_capacity_utilization --validate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
         env:
           # Add any environment variables your script might need
           PYTHONPATH: ${{ github.workspace }}
@@ -80,45 +91,32 @@ jobs:
       
       - name: Check for changes
         id: check_changes
+        if: inputs.module_id != 'capacity-utilization' || inputs.publish_definitions
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          
-          # Check if there are any changes
-          $hasChanges = $false
-          try {
-            git diff --quiet
-            $diffExitCode = $LASTEXITCODE
-            git diff --staged --quiet
-            $stagedExitCode = $LASTEXITCODE
-            
-            if ($diffExitCode -ne 0 -or $stagedExitCode -ne 0) {
-              $hasChanges = $true
-            }
-          } catch {
-            $hasChanges = $true
+
+          git add -- "src/modules/$env:MODULE_ID/" "config/modules/$env:MODULE_ID/"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:MODULE_ID -eq 'capacity-utilization') {
+            $ignored = git ls-files --others --ignored --exclude-standard -- "src/modules/$env:MODULE_ID/"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($ignored) { throw "Git ignored definition files. Review them before publishing: $($ignored -join ', ')" }
           }
-          
-          if ($hasChanges) {
-            echo "changes=true" >> $env:GITHUB_OUTPUT
-            echo "Changes detected"
-          } else {
-            echo "changes=false" >> $env:GITHUB_OUTPUT
-            echo "No changes detected"
+          git diff --cached --quiet
+          switch ($LASTEXITCODE) {
+            0 { echo "changes=false" >> $env:GITHUB_OUTPUT }
+            1 { echo "changes=true" >> $env:GITHUB_OUTPUT; exit 0 }
+            default { exit $LASTEXITCODE }
           }
       
       - name: Commit and push changes
         if: steps.check_changes.outputs.changes == 'true'
         run: |
-          git add "src/modules/${{ env.MODULE_ID }}/" "config/modules/${{ env.MODULE_ID }}/"
           git commit -m "chore: update FOS resources from source workspace
           
-          - Updated src folder with latest exports
-          - Updated ${{ env.MODULE_ID }} module sources and deployment_order.json
-          - Processed by export_module.py
-          
-          Generated on: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss UTC'))"
-          
+          Updated $env:MODULE_ID module sources and export metadata."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git push origin HEAD
       
             
@@ -130,7 +128,9 @@ jobs:
           echo "**Changes Detected**: ${{ steps.check_changes.outputs.changes }}" >> $env:GITHUB_STEP_SUMMARY
           echo "" >> $env:GITHUB_STEP_SUMMARY
           
-          if ("${{ steps.check_changes.outputs.changes }}" -eq "true") {
+          if ($env:MODULE_ID -eq 'capacity-utilization' -and "${{ steps.check_changes.outcome }}" -eq "skipped") {
+            echo "Preview completed. Review a local export before publishing raw definitions." >> $env:GITHUB_STEP_SUMMARY
+          } elseif ("${{ steps.check_changes.outputs.changes }}" -eq "true") {
             echo "### 📁 Updated Files:" >> $env:GITHUB_STEP_SUMMARY
             try {
               git diff --name-only HEAD~1 HEAD | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY

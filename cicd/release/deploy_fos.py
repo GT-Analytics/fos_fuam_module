@@ -66,6 +66,7 @@ selected_modules = (
     or os.environ.get("FOS_MODULE_ID")
     or None
 )
+core_api_mode = os.environ.get("FOS_CORE_API_MODE", "admin")
 
 # ---------------------------------------------------------------------------
 # fab CLI helpers
@@ -262,6 +263,7 @@ def upload_deployment_files():
             REPO_ROOT,
             payload_dir,
             selected_modules=selected_modules,
+            core_api_mode=core_api_mode,
         )
         print(
             f"        Composed modules: {', '.join(summary['modules'])} "
@@ -338,6 +340,10 @@ def run_deploy_notebook():
                         "local_deployment_lakehouse": {
                             "type": "String",
                             "value": temp_lakehouse_name
+                        },
+                        "core_api_mode": {
+                            "type": "String",
+                            "value": core_api_mode,
                         }
                     }
                 }
@@ -349,6 +355,10 @@ def run_deploy_notebook():
                     "local_deployment_lakehouse": {
                         "type": "String",
                         "value": temp_lakehouse_name
+                    },
+                    "core_api_mode": {
+                        "type": "String",
+                        "value": core_api_mode,
                     },
                     "current_branch": {
                         "type": "String",

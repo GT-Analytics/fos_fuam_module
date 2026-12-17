@@ -42,27 +42,15 @@ folders:
         items:
           - Generate_Calendar_Table.Notebook
           - Check_FOS_Version.Notebook
-      - name: Active Items
-        items:
-          - 01_Transfer_Active_Items_Unit.Notebook
-          - Load_Items_E2E.DataPipeline
       - name: Activities
         items:
           - 02_Transfer_Activities_Unit.Notebook
           - 03_Aggregate_Activities_Unit.Notebook
           - Load_Activities_E2E.DataPipeline
-      - name: Capacities
-        items:
-          - 01_Transfer_Capacities_Unit.Notebook
-          - Load_Capacities_E2E.DataPipeline
       - name: Capacity Refreshables
         items:
           - 01_Transfer_Capacity_Refreshables_Unit.Notebook
           - Load_Capacity_Refreshables_E2E.DataPipeline
-      - name: Workspaces
-        items:
-          - 02_Transfer_Workspaces_Unit.Notebook
-          - Load_PBI_Workspaces_E2E.DataPipeline
       - name: Inventory
         items:
           - 01_Transfer_Incremental_Inventory_Unit.Notebook

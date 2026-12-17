@@ -49,6 +49,18 @@ FOS extracts the following data from the tenant:
 
 The architecture of FOS is built on Fabric items like Pipelines, Notebooks, Lakehouses, Semantic Models, and Power BI reports. We have built the component in a modular structure, which helps you extend FOS with your own modules. This architectural design also makes the solution easier to maintain.
 
+FOS separates deployable modules from the collection pipelines inside them:
+
+- **Core** provides Workspaces, Capacities, Active Items, and the shared Lakehouse.
+- **Admin Monitoring** extends Core with tenant monitoring, orchestration, semantic models, and reports.
+- **Cost Analysis** adds Azure cost, reservation, and quota analysis.
+- **Cost Allocation** is opt-in and combines monitoring consumption with cost data.
+- **Capacity Utilization** is an independent opt-in Real-Time Intelligence import through GitHub Actions.
+
+The default deployment includes Core, Admin Monitoring, and Cost Analysis. Selecting a module adds its declared dependencies; optional modules are not included in `all`.
+
+See the [modular architecture guide](docs/FOS_Modular_Architecture.md) for architecture diagrams, module boundaries, shared storage, and the development-to-deployment flow.
+
 The data ingestion logic is orchestrated and parameterizable, which allows us to use the main orchestration pipeline for initial and incremental data loads. FOS Lakehouse is one of the core components in the architecture. All the data is transformed and persisted in a way that opens up amazing capabilities for analyzing the collected data in a semantic model with DirectLake mode.
 
 
@@ -63,6 +75,17 @@ The data ingestion logic is orchestrated and parameterizable, which allows us to
 - Bring your own data & enrich FOS with your data
 
 ## Setup
+
+Start with the [modular Quickstart](docs/FOS_Quickstart.md) to choose your modules, configure their sources, and complete the first data load.
+
+| Guide | When to use it |
+|---|---|
+| [Quickstart](docs/FOS_Quickstart.md) | Choose modules, deploy, and validate the first load |
+| [Operations handbook](docs/FOS_Operations.md) | Schedule loads, check freshness, and recover failed runs |
+| [Configuration reference](docs/FOS_Configuration.md) | Find settings, defaults, and module-specific configuration |
+| [Update and migration checklist](docs/FOS_Update_and_Migration.md) | Prepare updates, protect customizations, and plan storage migrations |
+
+These guides are documentation drafts; validate the operational recommendations in your environment.
 
 Are you ready to try FOS out? We have prepared two step-by-step guides to help you deploy FOS in your workspace on your tenant:
 
@@ -105,6 +128,11 @@ The FOS solution accelerator template **is not an official Microsoft service**.
 - [Video - Brief introduction to FOS](https://youtu.be/CmHMOsQcMGI)
 
 ##### Other FOS articles
+- [Getting started - FOS modular Quickstart](docs/FOS_Quickstart.md)
+- [Operations - FOS operations handbook](docs/FOS_Operations.md)
+- [Reference - FOS configuration](docs/FOS_Configuration.md)
+- [Lifecycle - FOS update and migration checklist](docs/FOS_Update_and_Migration.md)
+- [Documentation - FOS modular architecture](docs/FOS_Modular_Architecture.md)
 - [Overview - FOS](/monitoring/fabric-unified-admin-monitoring/README.md)
 - [Documentation - FOS's Authorization & Authentication](/monitoring/fabric-unified-admin-monitoring/media/documentation/FOS_Authorization.md)
 - [Documentation - FOS Architecture](/monitoring/fabric-unified-admin-monitoring/media/documentation/FOS_Architecture.md)

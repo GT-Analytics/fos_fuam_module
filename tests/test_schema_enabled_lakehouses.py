@@ -1,3 +1,4 @@
+import ast
 import json
 import re
 import unittest
@@ -78,6 +79,11 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                 "config",
                 "capacity_metrics",
             ),
+            "core/Init_FOS_Core_Lakehouse_Tables.Notebook/notebook-content.ipynb": (
+                "adm",
+                "staging",
+                "config",
+            ),
             "cost-analysis/Init_Cost_Analysis_Lakehouse_Tables.Notebook/notebook-content.ipynb": (
                 "cost",
             ),
@@ -124,8 +130,8 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
 
     def test_admin_notebook_table_references_use_declared_schemas(self):
         violations = []
-        admin_root = MODULES_ROOT / "admin-monitoring"
-        for path in admin_root.rglob("*.ipynb"):
+        paths = [*MODULES_ROOT.glob("admin-monitoring/**/*.ipynb"), *MODULES_ROOT.glob("core/**/*.ipynb")]
+        for path in paths:
             notebook = json.loads(path.read_text(encoding="utf-8"))
             for cell in notebook["cells"]:
                 if cell.get("cell_type") != "code":
@@ -138,6 +144,27 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                     if "FOS_Staging_Lakehouse" in line:
                         violations.append(f"{path}: {line.strip()}")
         self.assertEqual(violations, [])
+
+    def test_initializer_table_filters_partition_the_shared_catalog(self):
+        def filter_cell(module, name):
+            path = MODULES_ROOT / module / f"{name}.Notebook" / "notebook-content.ipynb"
+            cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+            return ast.parse(next(
+                "".join(cell["source"]) for cell in cells
+                if "core_table_names = (" in "".join(cell.get("source", []))
+            ))
+
+        core = filter_cell("core", "Init_FOS_Core_Lakehouse_Tables")
+        admin = filter_cell("admin-monitoring", "Init_FOS_Lakehouse_Tables")
+        core_names = ast.literal_eval(core.body[0].value)
+        self.assertEqual(core_names, ast.literal_eval(admin.body[0].value))
+        self.assertTrue({"active_items", "capacities", "workspaces"} <= set(core_names))
+        self.assertNotIn("activities", core_names)
+        core_filter = next(node for node in ast.walk(core) if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "where")
+        admin_filter = next(node for node in ast.walk(admin) if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "where")
+        self.assertIsInstance(admin_filter.args[0], ast.UnaryOp)
+        self.assertIsInstance(admin_filter.args[0].op, ast.Invert)
+        self.assertEqual(ast.dump(core_filter.args[0]), ast.dump(admin_filter.args[0].operand))
 
     def test_reserved_admin_schema_is_not_used_for_storage(self):
         storage_tokens = (

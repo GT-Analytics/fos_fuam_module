@@ -2,8 +2,9 @@ schema_version: 1
 id: admin-monitoring
 display_name: Fabric Admin Monitoring
 version: 2026.5.1
-dependencies: []
+dependencies:
+  - core
 
 shared_resources:
-  provides:
+  uses:
     - FOS_Lakehouse.Lakehouse

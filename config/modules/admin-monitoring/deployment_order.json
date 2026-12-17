@@ -32,14 +32,6 @@
         "fos_id": "d2fe51b4-aacb-31c5-918d-a8de5ac6b7a6"
     },
     {
-        "name": "01_Transfer_Active_Items_Unit.Notebook",
-        "fos_id": "30ec71db-d3a7-3dd9-9f50-2e9abe622fea"
-    },
-    {
-        "name": "Load_Items_E2E.DataPipeline",
-        "fos_id": "a8a353b4-22a8-324d-b048-c1853c20827f"
-    },
-    {
         "name": "02_Transfer_Activities_Unit.Notebook",
         "fos_id": "7ca27e31-ad7c-3687-9956-59fd3cec0be0"
     },
@@ -52,28 +44,12 @@
         "fos_id": "253b3d0c-0917-37f1-b9e6-532ad66cfcbc"
     },
     {
-        "name": "01_Transfer_Capacities_Unit.Notebook",
-        "fos_id": "99c82aae-30fb-33ae-ab47-312704b74407"
-    },
-    {
-        "name": "Load_Capacities_E2E.DataPipeline",
-        "fos_id": "422dcdf4-04ad-301f-8da7-469ad36e8c74"
-    },
-    {
         "name": "01_Transfer_Capacity_Refreshables_Unit.Notebook",
         "fos_id": "396256c9-ae7b-31e5-b208-b4e5e906af89"
     },
     {
         "name": "Load_Capacity_Refreshables_E2E.DataPipeline",
         "fos_id": "4cfc1003-5133-3700-9fb5-fb4f154f43e1"
-    },
-    {
-        "name": "02_Transfer_Workspaces_Unit.Notebook",
-        "fos_id": "4c8333ae-05f3-391b-9fc0-89f128605d55"
-    },
-    {
-        "name": "Load_PBI_Workspaces_E2E.DataPipeline",
-        "fos_id": "7fecf25b-c39b-3f04-afa5-fe7d74c0cef6"
     },
     {
         "name": "01_Transfer_Incremental_Inventory_Unit.Notebook",

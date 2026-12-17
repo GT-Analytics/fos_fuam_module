@@ -8,6 +8,11 @@ from pathlib import Path
 
 import yaml
 
+if __package__:
+    from .core_mode import configure_core_mode
+else:
+    from core_mode import configure_core_mode
+
 
 UUID_NAMESPACE = uuid.NAMESPACE_DNS
 UUID_PREFIX = "FOS"
@@ -297,6 +302,10 @@ def _select_modules(repo_root, declared_modules, selected_modules):
         pending = list(selected_ids)
         while pending:
             module_id = pending.pop()
+            if modules_by_id[module_id].get("export_only"):
+                raise CompositionError(f"Module '{module_id}' is export-only and cannot be deployed")
+            if modules_by_id[module_id].get("runner_only"):
+                raise CompositionError(f"Select '{module_id}' by itself in Deploy FOS from Repo.")
             manifest = _load_yaml(
                 repo_root / "config" / "modules" / module_id / "module.yaml"
             )
@@ -309,13 +318,19 @@ def _select_modules(repo_root, declared_modules, selected_modules):
                     selected_ids.add(dependency)
                     pending.append(dependency)
 
+    export_only = {module_id for module_id in selected_ids if modules_by_id[module_id].get("export_only")}
+    if export_only:
+        raise CompositionError(f"Export-only modules cannot be deployed: {sorted(export_only)}")
+    runner_only = {module_id for module_id in selected_ids if modules_by_id[module_id].get("runner_only")}
+    if runner_only:
+        raise CompositionError(f"These modules require an explicit Deploy FOS from Repo run: {sorted(runner_only)}")
     return sorted(
         (modules_by_id[module_id] for module_id in selected_ids),
         key=lambda module: (module.get("order", 0), module["id"]),
     )
 
 
-def compose_release(repo_root, output_root, selected_modules=None):
+def compose_release(repo_root, output_root, selected_modules=None, core_api_mode=None):
     repo_root = Path(repo_root).resolve()
     output_root = Path(output_root).resolve()
     release_config = _load_yaml(repo_root / "config" / "release.yaml")
@@ -341,6 +356,16 @@ def compose_release(repo_root, output_root, selected_modules=None):
     enabled_modules = _select_modules(repo_root, declared_modules, selected_modules)
     if not enabled_modules:
         raise CompositionError("config/release.yaml does not enable any modules")
+    if core_api_mode is None:
+        core_api_mode = os.environ.get("FOS_CORE_API_MODE", "admin")
+    if core_api_mode not in ("admin", "workspace"):
+        raise CompositionError("core_api_mode must be 'admin' or 'workspace'")
+    enabled_ids = {module["id"] for module in enabled_modules}
+    if core_api_mode == "workspace" and "admin-monitoring" in enabled_ids:
+        raise CompositionError(
+            "Admin Monitoring requires core_api_mode='admin'. "
+            "Select Core without Admin Monitoring for workspace-scoped collection."
+        )
 
     output_root.mkdir(parents=True, exist_ok=True)
     output_config = output_root / "config"
@@ -355,7 +380,6 @@ def compose_release(repo_root, output_root, selected_modules=None):
     src_owners = {}
     source_item_owners = {}
     shared_resource_owners = {}
-    enabled_ids = {module["id"] for module in enabled_modules}
 
     for module in enabled_modules:
         module_id = module["id"]
@@ -415,6 +439,9 @@ def compose_release(repo_root, output_root, selected_modules=None):
         _register_source_items(src_dir, source_item_owners, module_id)
         _copy_tree(src_dir, output_src, src_owners, module_id)
 
+    if "core" in enabled_ids:
+        configure_core_mode(output_root, deployment_config, deployment_order, core_api_mode)
+
     with (output_config / "deployment_config.yaml").open("w", encoding="utf-8") as file:
         yaml.safe_dump(deployment_config, file, sort_keys=False, allow_unicode=True)
     with (output_config / "deployment_order.json").open("w", encoding="utf-8") as file:
@@ -423,7 +450,7 @@ def compose_release(repo_root, output_root, selected_modules=None):
     return {
         "modules": [module["id"] for module in enabled_modules],
         "items": len(deployment_order),
-        "source_items": len(source_item_owners),
+        "source_items": len(source_item_owners) + (1 if "core" in enabled_ids and core_api_mode == "workspace" else 0),
         "data_files": len(data_owners),
     }
 
@@ -433,13 +460,19 @@ def main():
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).parents[2])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
+        "--core-api-mode", choices=("admin", "workspace"),
+        help="Core collection scope (default: FOS_CORE_API_MODE or admin)",
+    )
+    parser.add_argument(
         "--module",
         action="append",
         dest="modules",
         help="Compose only this module and its dependencies; repeat for multiple modules",
     )
     args = parser.parse_args()
-    summary = compose_release(args.repo_root, args.output, selected_modules=args.modules)
+    summary = compose_release(
+        args.repo_root, args.output, selected_modules=args.modules, core_api_mode=args.core_api_mode
+    )
     print(json.dumps(summary, indent=2))
 
 

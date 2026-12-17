@@ -1,7 +1,12 @@
-workspace: 'FOS#feature_20261014_3'
+workspace: 'FOS#fos_v_0_9'
 connections:
   pbi_connection : fos pbi-service-api admin
   fabric_connection: fos fabric-service-api admin
+
+reference_items:
+  - Load_Items_E2E.DataPipeline
+  - Load_Capacities_E2E.DataPipeline
+  - Load_PBI_Workspaces_E2E.DataPipeline
 
 items:
   - FOS_Lakehouse.Lakehouse
@@ -12,21 +17,12 @@ items:
   
   - FOS_Admin_Monitoring_Config.VariableLibrary
 
-  - 01_Transfer_Active_Items_Unit.Notebook
-  - Load_Items_E2E.DataPipeline
-
   - 02_Transfer_Activities_Unit.Notebook
   - 03_Aggregate_Activities_Unit.Notebook
   - Load_Activities_E2E.DataPipeline
 
-  - 01_Transfer_Capacities_Unit.Notebook
-  - Load_Capacities_E2E.DataPipeline
-
   - 01_Transfer_Capacity_Refreshables_Unit.Notebook
   - Load_Capacity_Refreshables_E2E.DataPipeline
-
-  - 02_Transfer_Workspaces_Unit.Notebook
-  - Load_PBI_Workspaces_E2E.DataPipeline
 
   - 01_Transfer_Incremental_Inventory_Unit.Notebook
   - Load_Inventory_E2E.DataPipeline

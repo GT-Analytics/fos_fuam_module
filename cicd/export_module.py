@@ -7,7 +7,11 @@ import re
 import subprocess
 import hashlib
 import stat, errno
+from pathlib import Path
+
 import yaml
+
+from export_folder import FolderExportError, export_folder
 
 parser = argparse.ArgumentParser(description="Export one FOS module from Fabric")
 parser.add_argument("--module", required=True, help="Module ID under cicd/modules")
@@ -28,6 +32,13 @@ if not os.path.isfile(config_path):
 with open(config_path, 'r') as file:
         config = yaml.safe_load(file)
 
+if "source_folder" in config:
+    try:
+        export_folder(Path(base_path), module_id, config["workspace"], config["source_folder"])
+    except FolderExportError as error:
+        parser.exit(1, f"Module '{module_id}' export failed: {error}\n")
+    raise SystemExit(0)
+
 #print(config)
 
 perform_export = True
@@ -38,6 +49,7 @@ source_connections = config.get('connections', {})
 items = config['items']
 # items = ['FOS_Lakehouse.Lakehouse', 'Generate_Calendar_Table.Notebook']
 item_inventory = []
+reference_items = {}
 
 namespace = uuid.NAMESPACE_DNS
 prefix = "FOS"
@@ -143,6 +155,17 @@ for connection_name in source_connections.values():
     print(f"Connection ID ({connection_name}):", connection_id)
     add_item_to_inventory(connection_name, connection_id, [])
 
+for item in config.get("reference_items", []):
+    item_id = run_fab_command(
+        f"get {src_workspace_name}.Workspace/{item} -q id",
+        capture_output=True,
+    )
+    try:
+        uuid.UUID(item_id)
+    except ValueError as error:
+        raise ValueError(f"Could not resolve referenced item {item!r} in {src_workspace_name}") from error
+    reference_items[item_id] = str(uuid.uuid3(namespace, prefix + item))
+
 #######################################################################################################
 tmp_path = os.path.join(base_path, "tmp", module_id)
 # check if tmp folder exists, if yes delete it
@@ -173,7 +196,7 @@ missing_guids = []
 print_yel = '\033[93m'     
 print_white = '\033[0m' 
 for guid in all_guids:
-    found = any(guid in item["original_id"] for item in item_inventory)
+    found = guid in reference_items or any(guid in item["original_id"] for item in item_inventory)
     if not found:
         missing_guids.append(guid)
         print(f"{print_yel}GUID not found in item inventory:", guid, print_white) 
@@ -218,6 +241,8 @@ for item in item_inventory:
                             file_content = f.read()
                         for it in item_inventory:
                             file_content = file_content.replace(it['original_id'], it['fos_id'])
+                        for item_id, fos_id in reference_items.items():
+                            file_content = file_content.replace(item_id, fos_id)
                         
                         # Handle .ipynb files specifically to clean cellStatus in metadata
                         if file.endswith('.ipynb'):

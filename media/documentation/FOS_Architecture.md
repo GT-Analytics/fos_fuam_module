@@ -8,6 +8,17 @@ The **data ingestion** logic is orchestrated and parameterizable, allowing you t
 
 ![image](/monitoring/fabric-unified-admin-monitoring/media/general/fos_architecture.png)
 
+## Deployable modules
+
+FOS has two distinct levels of modularity:
+
+- **Deployment modules** bundle Fabric items, configuration, initialization assets, and optional documentation. The default release includes `core`, `admin-monitoring`, and `cost-analysis`. `cost-allocation` is optional; `capacity-utilization` uses a dedicated opt-in GitHub Actions import.
+- **Collection pipelines** implement individual ingestion flows inside a deployment module. They are not independently registered release modules.
+
+Core owns the Workspaces, Capacities, and Active Items pipelines and provides `FOS_Lakehouse`. Admin Monitoring depends on Core and owns `Load_FOS_Data_E2E` and the existing monitoring reports. The orchestrator still calls Core's pipelines using their stable item identities. A Core-only deployment does not include that orchestrator or the reports named `FOS_Core_*`; those names do not indicate membership of the `core` deployment module.
+
+See the [modular architecture guide](../../docs/FOS_Modular_Architecture.md) for dependency and deployment diagrams, module contracts, optional selections, and the shared-resource model.
+
 ## Lakehouse schemas
 
 FOS is designed to be modular. FOS aims for a medallion architecture (Bronze, Silver, and Gold), with the target tables (Gold layer) and the raw files (Bronze layer) stored centrally.
@@ -22,24 +33,28 @@ FOS is designed to be modular. FOS aims for a medallion architecture (Bronze, Si
 |capacity_metrics|Persistent tables whose names contain `metrics`.|
 |staging|Transient Admin Monitoring tables used during processing.|
 |config|Deployment metadata, including `FOS_Table_Definitions`.|
+|cost|Cost Analysis data.|
+|allocation|Optional Cost Allocation configuration and computed results.|
+
+Core and Admin Monitoring share the `adm`, `staging`, and `config` schemas. The `admin` schema name is reserved. Capacity Utilization uses an Eventhouse/KQL database rather than the historical Capacity Metrics tables in this Lakehouse.
 
 The former `FOS_Staging_Lakehouse`, `FOS_Config_Lakehouse`, and `FOS_Backup_Lakehouse` items are no longer deployed. The former `01_FOS_Lakehouse_Backup` notebook is also removed.
 
 You can find the detailed documentation of **FOS_Lakehouse** tables, data lineage, and its purpose here:
 [FOS Lakehouse table documentation](/monitoring/fabric-unified-admin-monitoring/media/documentation/FOS_Documentation_Lakehouse_table_lineage.pdf).
 
-## Modules (Pipelines)
+## Collection flows (Pipelines)
 
-FOS is based on a modular approach. Each module contains the end-to-end logic for data ingestion (from the source to the lakehouse table). Each module is orchestrated in a central orchestration pipeline, which significantly simplifies scheduling.
+Each collection flow contains end-to-end ingestion logic, from the source to the Lakehouse tables. Admin Monitoring's `Load_FOS_Data_E2E` orchestrates the Core and Admin Monitoring flows below. It is not a central scheduler for every deployment module; Cost Analysis, Cost Allocation, and Capacity Utilization require their own runtime configuration.
 
-|Module| Description | Item name| Populated tables in FOS_Lakehouse |
+|Collection flow| Description | Item name| Populated tables in FOS_Lakehouse |
 |--|--|--|--|
 |Capacities|Collects capacities and their properties.|Load_Capacities_E2E|capacities, capacity_users|
-|Workspaces|Collects existing workspaces. Personal workspaces are **not** in scope.|Load_Workspaces_E2E|workspaces|
+|Workspaces|Collects existing workspaces. Personal workspaces are **not** in scope.|Load_PBI_Workspaces_E2E|workspaces|
 |Capacity Refreshables|Collects scheduled semantic models and their telemetry from historical refreshes.|Load_Capacity_Refreshables_E2E|capacity_refreshables, capacity_refreshable_days, capacity_refreshable_details, capacity_refreshable_summaries, capacity_refreshable_times|
 |Capacity Metrics|Collects capacity metrics on three different levels: Aggregated TimePoints, Operations, CUs by Item Kind by Day, and Operations, CUs by Item By Day By OperationName.|Load_Capacity_Metrics_E2E|capacity_metrics_by_timepoint, capacity_metrics_by_item_kind_by_day, capacity_metrics_by_item_by_operation_by_day, calendar_timepoints|
 |Activities|Collects activity logs from the tenant.|Load_Activities_E2E|activities, aggregated_activities_last_30days|
-|Active Items|Collects data about active items on the tenant.|Load_Active_Items_E2E|active_items|
+|Active Items|Collects data about active items on the tenant.|Load_Items_E2E|active_items|
 |Inventory|Collects metadata about the tenant via Scanner API.|Load_Inventory_E2E|dashboards, dataflows, datasource_instances, environments, eventhouses, eventstreams, kql_databases, lakehouses, notebooks, pipelines, reflexes, reports, semantic_models, warehouses, workspaces_scanned_users|
 |Tenant Settings|Takes snapshots of current tenant settings.|Load_Tenant_Settings_E2E|tenant_settings, tenant_settings_enabled_security_groups|
 |Delegated Tenant Setting Overrides|Takes snapshots of current delegated capacity tenant setting overrides.|Load_Delegated_Tenant_Settings_Overrides_E2E|delegated_tenant_settings_overrides|
@@ -49,7 +64,7 @@ FOS is based on a modular approach. Each module contains the end-to-end logic fo
 ## Units (Notebooks)
 
 FOS uses Spark Notebooks to load, transform, write, and merge data.  
-Each module contains its own notebook, which typically uses inbound parameters.
+Each collection flow contains notebooks, which typically use inbound parameters.
 
 > **Important to know**: Notebooks will be executed with the notebook owner's identity in FOS. In the pipeline, the user who deployed the solution should be the same as the user who is scheduling the pipeline.
 
@@ -57,7 +72,7 @@ Each module contains its own notebook, which typically uses inbound parameters.
 
 ### General
 
-Currently, there are two semantic models within the FOS solution accelerator:
+The two primary Admin Monitoring semantic models are:
 -	**FOS_Core_SM** (time-based)
 -	**FOS_Item_SM** (item-based)
 
