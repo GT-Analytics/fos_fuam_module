@@ -57,7 +57,6 @@ trg_workspace_name = repo_cfg.get("workspace")
 if not trg_workspace_name:
     raise ValueError("Workspace not defined in repo_config.yaml (key: workspace)")
 
-capacity_name = repo_cfg.get("capacity")
 # Name of the temporary Lakehouse used to stage the deployment files.
 # Override via repo_config.yaml (key: deploy_lakehouse). Default matches the
 # lakehouse used in existing airgapped deployments.

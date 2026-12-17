@@ -7,5 +7,9 @@
         "~/.copilot/skills": true,
         "~/.claude/skills": true,
         "~/.vscode/extensions/synapsevscode.synapse-1.25.1/copilot/skills": true
+    },
+    "python.analysis.stubPath": "..\\..\\Users\\thomaskevin\\vscode\\pbi_fabric_start_stop\\pbi_fabric_stop\\function_app\\.stubs\\pyspark34",
+    "python.analysis.diagnosticSeverityOverrides": {
+        "reportMissingModuleSource": "none"
     }
 }
