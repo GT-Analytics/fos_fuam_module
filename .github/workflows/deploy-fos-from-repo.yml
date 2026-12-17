@@ -8,14 +8,29 @@ on:
         required: true
         type: choice
         options:
+          - core
           - admin-monitoring
           - cost-analysis
           - cost-allocation
+          - capacity-utilization
           - all
         default: all
+      core_api_mode:
+        description: 'Core API scope (workspace mode cannot include Admin Monitoring)'
+        required: true
+        type: choice
+        options:
+          - admin
+          - workspace
+        default: admin
   workflow_call:
     # Allow this workflow to be called by other workflows
     inputs:
+      core_api_mode:
+        description: 'Core API scope: admin or workspace'
+        required: false
+        type: string
+        default: admin
       ref:
         description: 'Git reference (branch, tag, or commit SHA) to checkout'
         required: false
@@ -43,6 +58,7 @@ env:
   PYTHONIOENCODING: 'utf-8'
   PYTHONUTF8: '1'
   SELECTED_MODULES: ${{ inputs.module_ids || inputs.module_id || github.event.inputs.module_id || 'all' }}
+  FOS_CORE_API_MODE: ${{ inputs.core_api_mode || 'admin' }}
 
 jobs:
   deploy-fos:
@@ -67,6 +83,10 @@ jobs:
         id: repo_cfg
         shell: pwsh
         run: |
+          $modules = @($env:SELECTED_MODULES.Split(',') | ForEach-Object { $_.Trim() })
+          if ($modules -contains 'capacity-utilization' -and $env:SELECTED_MODULES -ne 'capacity-utilization') {
+            throw "Select capacity-utilization by itself in Deploy FOS from Repo."
+          }
           $cfgPath = "cicd/release/repo_config.yaml"
           $workspaceName = ""
           $capacityName = "kethfabric"
@@ -181,7 +201,17 @@ jobs:
           FAB_SPN_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           FAB_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
 
+      - name: Import Capacity Utilization
+        if: env.SELECTED_MODULES == 'capacity-utilization'
+        shell: pwsh
+        env:
+          TARGET_WORKSPACE: ${{ steps.repo_cfg.outputs.workspace_name }}
+        run: |
+          python -m cicd.release.deploy_capacity_utilization --workspace "$env:TARGET_WORKSPACE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Deploy FOS via Python script
+        if: env.SELECTED_MODULES != 'capacity-utilization'
         shell: pwsh
         run: |
           $workspaceName = "${{ steps.repo_cfg.outputs.workspace_name }}"
@@ -229,6 +259,7 @@ jobs:
           echo "**Target Workspace**: $workspaceName" >> $env:GITHUB_STEP_SUMMARY
           echo "**Fabric Capacity**: $capacityName" >> $env:GITHUB_STEP_SUMMARY
           echo "**Module Selection**: ${{ env.SELECTED_MODULES }}" >> $env:GITHUB_STEP_SUMMARY
+          echo "**Core API Mode**: $env:FOS_CORE_API_MODE" >> $env:GITHUB_STEP_SUMMARY
           if (-not [string]::IsNullOrWhiteSpace($entraObjectId)) {
             echo "**Group Access**: Admin access configured for $entraObjectId" >> $env:GITHUB_STEP_SUMMARY
           } else {

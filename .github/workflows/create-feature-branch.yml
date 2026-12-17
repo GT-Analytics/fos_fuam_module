@@ -12,6 +12,7 @@ on:
         required: true
         type: choice
         options:
+          - core
           - admin-monitoring
           - cost-analysis
           - cost-allocation
@@ -88,6 +89,10 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
+      - name: Install release configuration dependency
+        if: inputs.module_id != 'all'
+        run: python -m pip install pyyaml
+
       - name: Load capacity and admin group from repo_config.yaml
         id: repo_cfg
         shell: pwsh
@@ -129,7 +134,17 @@ jobs:
           if ($moduleSelection -eq 'all') {
             $moduleIds = @(Get-ChildItem "cicd/modules" -Directory | Select-Object -ExpandProperty Name)
           } else {
-            $moduleIds = @($moduleSelection.Split(','))
+            $moduleIds = @'
+          import sys
+          from pathlib import Path
+          from cicd.release.compose_release import _load_yaml, _select_modules
+
+          root = Path.cwd()
+          modules = _load_yaml(root / "config" / "release.yaml")["modules"]
+          for module in _select_modules(root, modules, [sys.argv[1]]):
+              print(module["id"])
+          '@ | python - $moduleSelection
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
           if (-not (Test-Path $repoConfigFile)) {

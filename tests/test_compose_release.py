@@ -21,6 +21,27 @@ class ComposeReleaseTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
+    def test_core_composes_standalone_and_before_admin_orchestration(self):
+        repo = Path(__file__).resolve().parents[1]
+        core = self.root / "core"
+        self.assertEqual(compose_release(repo, core, "core")["modules"], ["core"])
+        self.assertTrue((core / "data" / "table_definitions.snappy.parquet").is_file())
+        self.assertFalse((core / "src" / "Load_FOS_Data_E2E.DataPipeline").exists())
+
+        bundled = self.root / "with-admin"
+        self.assertEqual(compose_release(repo, bundled, "admin-monitoring")["modules"], ["core", "admin-monitoring"])
+        order = json.loads((bundled / "config" / "deployment_order.json").read_text(encoding="utf-8"))
+        names = [entry["name"] for entry in order]
+        orchestrator = (bundled / "src" / "Load_FOS_Data_E2E.DataPipeline" / "pipeline-content.json").read_text(encoding="utf-8")
+        for pipeline in ("Load_Items_E2E", "Load_Capacities_E2E", "Load_PBI_Workspaces_E2E"):
+            pipeline_name = f"{pipeline}.DataPipeline"
+            self.assertTrue((core / "src" / pipeline_name).is_dir())
+            self.assertIn(order[names.index(pipeline_name)]["fos_id"], orchestrator)
+            self.assertLess(names.index(pipeline_name), names.index("Load_FOS_Data_E2E.DataPipeline"))
+        deployment = yaml.safe_load((bundled / "config" / "deployment_config.yaml").read_text(encoding="utf-8"))
+        jobs = [job["item"] for job in deployment["post_deployment"]["jobs"]]
+        self.assertLess(jobs.index("Init_FOS_Core_Lakehouse_Tables.Notebook"), jobs.index("Init_FOS_Lakehouse_Tables.Notebook"))
+
     def add_module(self, module_id, item_name, source_content="content"):
         config_dir = self.root / "config" / "modules" / module_id
         data_dir = self.root / "data" / "modules" / module_id

@@ -178,7 +178,7 @@ class CostAllocationModuleTests(unittest.TestCase):
             self.assertFalse((Path(folder) / "default" / "src" / "Load_Cost_Allocation.Notebook").exists())
 
             selected = compose_release(REPO_ROOT, Path(folder) / "selected", selected_modules=[MODULE_ID])
-            self.assertEqual(selected["modules"], ["admin-monitoring", "cost-analysis", MODULE_ID])
+            self.assertEqual(selected["modules"], ["core", "admin-monitoring", "cost-analysis", MODULE_ID])
             output = Path(folder) / "selected"
             for item in ("Init_Cost_Allocation_Lakehouse_Tables.Notebook", "Load_Cost_Allocation.Notebook",
                          "Load_Cost_Allocation_E2E.DataPipeline", "Cost_Allocation_SM.SemanticModel",

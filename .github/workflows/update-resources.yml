@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - core
           - admin-monitoring
           - cost-analysis
           - cost-allocation
@@ -78,6 +79,10 @@ jobs:
         run: |
           python cicd/export_module.py --module "$env:MODULE_ID"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:MODULE_ID -eq 'capacity-utilization') {
+            python -m cicd.release.deploy_capacity_utilization --validate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
         env:
           # Add any environment variables your script might need
           PYTHONPATH: ${{ github.workspace }}

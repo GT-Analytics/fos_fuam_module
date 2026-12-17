@@ -5,6 +5,9 @@ release:
   version: 2026.5.1
 
 modules:
+  - id: core
+    enabled: true
+    order: 5
   - id: admin-monitoring
     enabled: true
     order: 10
@@ -16,8 +19,8 @@ modules:
   - id: cost-allocation
     enabled: false
     order: 30
-  # Capture the Fabric definitions without adding unvalidated bindings to releases.
+  # Opt-in: its raw Real-Time Intelligence definitions are imported from GitHub Actions.
   - id: capacity-utilization
     enabled: false
-    export_only: true
+    runner_only: true
     order: 40

@@ -1,4 +1,4 @@
-"""Export an inventory and unmodified Fabric definitions for an export-only module."""
+"""Export an inventory and unmodified Fabric definitions for a folder-based module."""
 
 import base64
 import binascii
@@ -16,17 +16,22 @@ class FolderExportError(ValueError):
     pass
 
 
-def fabric_api(endpoint, method="get", params=None):
+def fabric_api(endpoint, method="get", params=None, *, body=None):
     command = ["fab", "api", endpoint, "-X", method, "--output_format", "text", "--show_headers"]
     if params:
         command.extend(["-P", ",".join(f"{key}={value}" for key, value in params.items())])
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        encoding="utf-8",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-        timeout=600,
-    )
+    with tempfile.TemporaryDirectory() as temp:
+        if body is not None:
+            path = Path(temp, "request.json")
+            path.write_text(json.dumps(body), encoding="utf-8")
+            command.extend(["-i", str(path)])
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            timeout=600,
+        )
     if result.returncode:
         detail = result.stderr.strip()
         raise FolderExportError(f"{endpoint}: Fabric CLI exited with {result.returncode}. {detail}")
@@ -66,6 +71,11 @@ def get_definition(endpoint):
     response = fabric_api(endpoint, "post")
     if response.get("status_code") != 202:
         return completed_body(endpoint, response)
+    result_endpoint = f"{wait_for_operation(endpoint, response)}/result"
+    return completed_body(result_endpoint, fabric_api(result_endpoint))
+
+
+def wait_for_operation(endpoint, response):
     headers = {key.lower(): value for key, value in response.get("headers", {}).items()}
     try:
         operation = f"operations/{uuid.UUID(headers['x-ms-operation-id'])}"
@@ -81,8 +91,7 @@ def get_definition(endpoint):
         response = fabric_api(operation)
         status = completed_body(operation, response).get("status")
         if status == "Succeeded":
-            result_endpoint = f"{operation}/result"
-            return completed_body(result_endpoint, fabric_api(result_endpoint))
+            return operation
         if status not in {"NotStarted", "Running", "Undefined"}:
             raise FolderExportError(f"{endpoint}: Fabric operation {operation} ended with status {status!r}.")
         headers = {key.lower(): value for key, value in response.get("headers", {}).items()}
@@ -182,6 +191,7 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
     with tempfile.TemporaryDirectory(prefix="fabric-export-", dir=repo_root) as temp:
         staging = Path(temp)
         definitions = staging / "definitions"
+        source_names = set()
         for item in sorted(items.values(), key=lambda entry: (entry["displayName"], entry["type"], entry["id"])):
             item_id = str(uuid.UUID(item["id"]))
             item_type = item["type"]
@@ -195,7 +205,14 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
             if item_folder_id not in scope:
                 raise FolderExportError(f"Fabric returned an item outside the requested folder: {item['displayName']!r}")
             collection = "reflexes" if item_type == "Reflex" else "items"
-            relative = PurePosixPath(item_type, item_id)
+            display_name = item["displayName"]
+            relative = definition_path(f"{display_name}.{item_type}")
+            if not display_name.strip() or len(relative.parts) != 1:
+                raise FolderExportError(f"Fabric item name cannot be used as a single source folder: {display_name!r}")
+            name_key = relative.name.casefold()
+            if name_key in source_names:
+                raise FolderExportError(f"Duplicate source folder {relative.name!r}; rename one of the items in Fabric.")
+            source_names.add(name_key)
             print(f"Exporting {item['displayName']} ({item_type})", flush=True)
             try:
                 response = get_definition(f"{workspace}/{collection}/{item_id}/getDefinition")

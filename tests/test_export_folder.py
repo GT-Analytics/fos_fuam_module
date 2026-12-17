@@ -23,6 +23,7 @@ class FolderExportTests(unittest.TestCase):
         )
         self.calls = []
         self.invalid_path = None
+        self.duplicate_item = False
 
     def api(self, endpoint, method="get", params=None):
         self.calls.append((endpoint, method))
@@ -50,6 +51,10 @@ class FolderExportTests(unittest.TestCase):
             self.assertEqual(params["rootFolderId"], self.folder_id)
             self.assertEqual(params["recursive"], "true")
             token = "second=="
+            if self.duplicate_item:
+                records[endpoint].append(
+                    {"id": str(UUID(int=11)), "displayName": "same name", "type": "Eventstream"}
+                )
             if params.get("continuationToken") == token:
                 return {"status_code": 200, "text": {"value": records[endpoint][1:]}}
             return {"status_code": 200, "text": {"value": records[endpoint][:1], "continuationToken": token}}
@@ -77,6 +82,12 @@ class FolderExportTests(unittest.TestCase):
         self.assertEqual(set(items), {self.house_id, self.db_id, self.stream_id, self.reflex_id})
         self.assertEqual(items[self.db_id]["parentEventhouseItemId"], self.house_id)
         self.assertEqual(items[self.db_id]["folderId"], self.child_folder)
+        self.assertEqual({
+            self.house_id: "Eventhouse.Eventhouse",
+            self.db_id: "Database.KQLDatabase",
+            self.stream_id: "Same name.Eventstream",
+            self.reflex_id: "Same name.Reflex",
+        }, {item_id: item["definition"] for item_id, item in items.items()})
         for item in items.values():
             path = self.source / item["definition"] / "nested" / "definition.bin"
             self.assertEqual(path.read_bytes(), b"\x00\xff")
@@ -91,3 +102,11 @@ class FolderExportTests(unittest.TestCase):
                 export_folder(self.root, self.module_id, "Example", "export")
         self.assertEqual((self.source / "old.txt").read_text(encoding="utf-8"), "keep")
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), "{}")
+
+    def test_refuses_case_insensitive_source_name_collision(self):
+        self.duplicate_item = True
+        with patch("cicd.export_folder.fabric_api", self.api), patch("cicd.export_folder.time.sleep"):
+            with self.assertRaisesRegex(FolderExportError, "Duplicate source folder"):
+                export_folder(self.root, self.module_id, "Example", "export")
+        self.assertFalse(self.source.exists())
+        self.assertFalse(self.catalog.exists())

@@ -24,6 +24,34 @@ The deployment of FOS can be done with very little effort, since we tried to aut
 
 ## Prerequisites
 
+### Core without tenant administrator rights
+
+For workspace-scoped inventory, select `modules_to_deploy = "core"` and
+`core_api_mode = "workspace"` in the deployment notebook. This mode does **not**
+require a Fabric Administrator account, read-only admin API enablement, a Key Vault,
+or the Capacity Metrics app. The remaining prerequisites below describe the
+default Admin Monitoring deployment.
+
+Workspace mode requires:
+
+- A Fabric-capacity-backed target workspace with permission to deploy/run the Core
+  pipelines and notebooks and write to `FOS_Lakehouse`.
+- A separate **fos fabric-service-api workspace** Web v2 connection, using
+  `https://api.fabric.microsoft.com/v1` as its base URL and
+  `https://api.fabric.microsoft.com` as its token audience.
+- Credentials on that connection with access to the source workspaces. Workspace
+  Viewer is sufficient for the Core List Items API. For a service principal, the
+  tenant must allow it to use Fabric APIs; read-only **admin** API enablement is
+  not required. Delegated user authentication needs `Workspace.Read.All` (or
+  `Workspace.ReadWrite.All`) and the applicable consent.
+
+The **connection identity**, not the notebook owner, determines inventory
+visibility. The notebook execution identity still needs write access to the target
+Lakehouse. A Fabric Administrator using the Core API does not automatically see
+all tenant workspaces.
+
+### Default Admin Monitoring prerequisites
+
 - A Power BI or Fabric capacity (PPU, Pro 'shared' workspaces are not supported)
 - Ability to **create** a **Service Principal** on your tenant
 - Ability to **create** a **Workspace** on your tenant
@@ -83,7 +111,8 @@ Please see [FOS's Authorization & Authentication](/monitoring/fabric-unified-adm
 |Value|Deployment scope|
 |---|---|
 |`None` or `"all"`|All modules enabled in `config/release.yaml` (optional modules such as `cost-allocation` are not included)|
-|`"admin-monitoring"`|Admin Monitoring only|
+|`"core"`|Workspaces, Capacities, and Active Items only|
+|`"admin-monitoring"`|Admin Monitoring and its Core dependency|
 |`"cost-analysis"`|Fabric Cost Analysis only|
 |`"admin-monitoring,cost-analysis"`|Both modules|
 |`["admin-monitoring", "cost-analysis"]`|Both modules using list syntax|
@@ -92,12 +121,67 @@ Please see [FOS's Authorization & Authentication](/monitoring/fabric-unified-adm
 
 `modules_to_deploy` applies to direct GitHub downloads. Air-gapped archives are already composed for their selected scope before the notebook runs.
 
+#### Core API mode
+
+`core_api_mode` defaults to `"admin"`, preserving the existing tenant-wide Admin
+API pipelines. To deploy only the workspace-scoped Core inventory:
+
+```python
+modules_to_deploy = "core"
+core_api_mode = "workspace"
+```
+
+In workspace mode:
+
+- Core deploys one non-admin Fabric connection instead of the two admin connections.
+  Add its credentials under **Manage connections and gateways** after deployment.
+- Run `Load_PBI_Workspaces_E2E`, `Load_Items_E2E`, and `Load_Capacities_E2E`, or
+  schedule them as needed. `Load_Items_E2E` refreshes workspace metadata first,
+  enumerates all workspace pages, and fetches every item page per workspace.
+- `Load_Capacities_E2E` collects the Capacity IDs referenced by accessible
+  workspaces by default. Names, SKUs and other unavailable fields remain `null`.
+  Set its pipeline parameter `include_capacity_details = true` only if the
+  connection identity has Capacity Admin/Contributor permissions.
+  With this option enabled, a failed capacity request fails the pipeline; there
+  is no silent fallback.
+- Core keeps the existing `adm.workspaces`, `adm.active_items`, `adm.capacities`
+  and `adm.workspace_tags` tables. Unsupported admin-only attributes are `null`.
+  Missing records are **not** marked deleted, since absence can mean lost access.
+  Use `fos_modified_at` to distinguish previously seen records from current ones.
+  Previously collected optional capacity details are retained when detail
+  collection is disabled. Access to stored snapshots and tables is controlled by
+  the target workspace/Lakehouse, not dynamically by source-workspace permissions.
+- Raw snapshots are retained in `Files/raw/core_workspace/<entity>/<pipeline-run-id>/`.
+  Successful collection runs are recorded in `config.core_collection_runs`.
+  Apply a retention policy to raw snapshots appropriate for your environment.
+- A failed workspace/item page does not publish a partial item inventory.
+  Successfully refreshed workspace metadata is independent of the item load.
+
+Admin Monitoring (including modules that depend on it, such as Cost Allocation)
+requires `"admin"` mode; incompatible selections are rejected during composition.
+Core records its mode in `config.core_collection_mode` and rejects changes in an
+existing Lakehouse. Use a separate target workspace/Lakehouse for the other mode.
+Legacy Lakehouses with existing Core data cannot be adopted in workspace mode.
+
+For **Deploy FOS from Repo**, select the `core_api_mode` workflow input. For local
+or air-gapped packaging:
+
+```powershell
+python cicd\release\compose_release.py --module core --core-api-mode workspace --output "$env:TEMP\fos-core-workspace"
+```
+
+Alternatively, set `FOS_CORE_API_MODE=workspace` when invoking
+`cicd\release\deploy_fos.py`; it composes and passes the same mode to the deployment
+notebook. When running a precomposed archive manually, set the notebook's
+`core_api_mode` to the archive's mode. Module selection and API mode must be
+chosen before packaging; changing only a connection base URL is not sufficient.
+
 - Click "Run All" in the Notebook
 
     ![](/monitoring/fabric-unified-admin-monitoring/media/deployment/FOS_basic_deployment_process_3_2.png)
 
 
-> **Info:** The notebook will **automatically create** two new cloud connections (without credentials). You can also choose your own names in case you have any naming conventions:
+> **Info:** In the default admin mode, the notebook will **automatically create** two new cloud connections (without credentials). Workspace-scoped Core uses the single connection described above.
 
 | | Connection 1  | Connection 2 |
 |-------------| ------------- | ------------- |

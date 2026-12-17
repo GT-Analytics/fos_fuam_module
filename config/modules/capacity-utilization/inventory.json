@@ -28,28 +28,28 @@
       "displayName": "Capacity Events Update Eventstream",
       "type": "DataPipeline",
       "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "DataPipeline/29f47136-b9cd-4d56-9af9-0482ecc62875"
+      "definition": "Capacity Events Update Eventstream.DataPipeline"
     },
     {
       "id": "03c8a39e-61f0-4cbc-85a8-a42cae90b3b9",
       "displayName": "Capacity Events Update Eventstream",
       "type": "Notebook",
       "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Notebook/03c8a39e-61f0-4cbc-85a8-a42cae90b3b9"
+      "definition": "Capacity Events Update Eventstream.Notebook"
     },
     {
       "id": "8cd90fb3-afa0-4a1e-b7a4-ed0c12920629",
       "displayName": "Capacity Monitoring",
       "type": "KQLDashboard",
       "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "KQLDashboard/8cd90fb3-afa0-4a1e-b7a4-ed0c12920629"
+      "definition": "Capacity Monitoring.KQLDashboard"
     },
     {
       "id": "0191f56b-7798-48f8-b94d-17bca727895b",
       "displayName": "Capacity Utilization",
       "type": "KQLDatabase",
       "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "KQLDatabase/0191f56b-7798-48f8-b94d-17bca727895b",
+      "definition": "Capacity Utilization.KQLDatabase",
       "parentEventhouseItemId": "a4beb4c6-a023-4a6b-ac1b-48632d0020b2"
     },
     {
@@ -57,14 +57,14 @@
       "displayName": "CapacityEvents_Eventstream",
       "type": "Eventstream",
       "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Eventstream/95750d79-6d75-447d-bc53-2096fddbe7d7"
+      "definition": "CapacityEvents_Eventstream.Eventstream"
     },
     {
       "id": "a4beb4c6-a023-4a6b-ac1b-48632d0020b2",
       "displayName": "FOS_Eventhouse",
       "type": "Eventhouse",
       "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Eventhouse/a4beb4c6-a023-4a6b-ac1b-48632d0020b2"
+      "definition": "FOS_Eventhouse.Eventhouse"
     }
   ]
 }

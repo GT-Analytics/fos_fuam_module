@@ -2,6 +2,21 @@
 
 ## General
 
+Core can also run without tenant administrator rights. Select
+`modules_to_deploy = "core"` and `core_api_mode = "workspace"` during deployment.
+The workspace-mode pipelines use a separate **fos fabric-service-api workspace**
+connection against the Fabric Core APIs. Its identity determines which workspaces
+and items can be collected; it does not use the notebook owner's identity for API
+calls. Workspace Viewer suffices for listing items. Capacity details are opt-in
+and need additional Capacity Admin/Contributor rights.
+
+This mode does not enable Admin Monitoring and does not require access to
+read-only admin APIs. Service principals still need the tenant's Fabric API
+enablement. The notebook execution identity needs write access to the target
+Lakehouse. See [Core API mode](../../how-to/How_to_deploy_FOS.md#core-api-mode)
+for configuration, delegated scopes and limitations. The admin requirements in
+the remainder of this document apply to the default Admin Monitoring deployment.
+
 There are different methods of authorization depending on what kind of data needs to be extracted.
 Usually, the APIs extracting the data are called in a pipeline using centrally defined connections with a service principal.
 

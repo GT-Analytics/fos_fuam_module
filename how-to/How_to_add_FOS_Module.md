@@ -64,6 +64,8 @@ Set `enabled: false` in `config/release.yaml` for a module that must not be part
 
 `cost-allocation` is an example: it reads the tables of `admin-monitoring` and `cost-analysis`, writes only to its own schema and is documented in [docs/modules/cost-allocation](../docs/modules/cost-allocation/README.md).
 
+`core` deploys Workspaces, Capacities, and Active Items and initializes only their Lakehouse tables. `admin-monitoring` includes `core` as a dependency, initializes the remaining tables, and keeps `Load_FOS_Data_E2E` and the existing reports. Item names and IDs are unchanged so the orchestrator can still call the Core pipelines.
+
 ## Workspace folders
 
 `deployment_config.yaml` supports folders at any supported Fabric folder depth. The module must be the first-level folder, with functional folders nested below it:
@@ -127,6 +129,16 @@ docs/modules/<module-id>  # optional
 
 The exporter and `item_src_config.yaml` remain development-only and are not synchronized. Other modules and release-owned files are not modified.
 
+Apply the initial Core split as one coordinated release-repository change: copy both the `core` and `admin-monitoring` payloads and add `core` to the release branch's `config/release.yaml`. The single-module sync workflows do not publish both payloads in one run. Deploy the split to the development workspace before re-exporting either module.
+
+Core's optional workspace API mode also needs the release-owned
+`cicd/release/core_mode.py`, the updated composer, deployment notebook and deployment
+workflow. Publish these together with the Core payload. The composer generates
+workspace-mode pipelines (including the item-page child pipeline); the checked-in
+pipeline exports remain the default admin implementations. Core's shared
+normalization helper is shipped in `data/modules/core/fos_core_workspace.py` and
+staged in the Lakehouse by the deployment notebook.
+
 Refresh a module's exported Fabric items with:
 
 ```powershell
@@ -135,11 +147,13 @@ python cicd/export_module.py --module <module-id>
 
 ### Capacity Utilization
 
-On `feature/fos_v_0_9`, **Actions > Update FOS Resources > Run workflow > capacity-utilization** reads `fpm-capacity-events` from `FOS#fos_v_0_9`. It discovers the items in all subfolders and any databases attached to the discovered eventhouses. Item IDs and types distinguish items with the same display name. The export writes the full inventory to `config/modules/capacity-utilization/inventory.json` and the raw definitions to `src/modules/capacity-utilization/<type>/<item-id>/`.
+On `feature/fos_v_0_9`, **Actions > Update FOS Resources > Run workflow > capacity-utilization** reads `fpm-capacity-events` from `FOS#fos_v_0_9`. It discovers the items in all subfolders and any databases attached to the discovered eventhouses. Like other modules, it writes raw definitions to `src/modules/capacity-utilization/<display-name>.<type>/` and records item IDs and paths in `config/modules/capacity-utilization/inventory.json`. Items can share a display name if their types differ. If two items would use the same source folder, the export stops without replacing the existing snapshot.
 
-The workflow previews by default: it validates the export without committing. To review definitions yourself, run `python cicd\export_module.py --module capacity-utilization` locally with Fabric CLI authenticated to the source tenant. Review the files for embedded credentials and tenant-specific settings before selecting **publish_definitions** in the workflow. The module is export-only, not deployable: data, connections, and cross-workspace bindings are not migrated by this update.
+The workflow previews by default: it validates the export without committing or deploying. To review definitions yourself, run `python cicd\export_module.py --module capacity-utilization` locally with Fabric CLI authenticated to the source tenant. Review the files for embedded credentials and tenant-specific settings before selecting **publish_definitions** in the workflow.
 
-The [deployment order](../config/modules/capacity-utilization/deployment_order.json) is maintained separately from the export inventory. It records the dependency sequence for future deployment; it does not enable the module or rebind the raw definitions to a target workspace.
+After publishing the definitions, run **Deploy FOS from Repo** and select `capacity-utilization` by itself. This opt-in import follows the [deployment order](../config/modules/capacity-utilization/deployment_order.json) and binds the Eventstream to the target workspace's capacity and KQL database. It rebinds the pipeline, dashboard and saved KQL tab to target items. A new database is created as `Capacity_Utilization` to satisfy the API's naming rules. It does not import historical data or pipeline schedules, change existing schedules, or run the updater notebook. Do not schedule the exported updater if you only want the target capacity: it discovers all accessible capacities when run.
+
+The deployment identity needs permission to create or update items in the target workspace and subscribe to the target capacity's events.
 
 `current_fos_version.json` is module release metadata and is not copied into the temporary deployment payload. Other data filenames must be unique across modules unless their contents are identical.
 
@@ -152,6 +166,15 @@ python -m unittest discover -s tests -p 'test_*.py'
 python cicd/release/compose_release.py --output "$env:TEMP/fos-release"
 ```
 
+For workspace-mode Core, also run:
+
+```powershell
+python -m unittest tests.test_core_workspace
+python cicd\release\compose_release.py --module core --core-api-mode workspace --output "$env:TEMP\fos-core-workspace"
+$env:FOS_TEST_SPARK = "1" # Optional: requires an installed local PySpark/Java runtime
+python -m unittest tests.test_core_workspace.WorkspaceNormalizationTests
+```
+
 Composition fails for duplicate item names, invalid FOS IDs, missing dependencies, conflicting shared-resource ownership, inconsistent global configuration, or undeclared module payloads.
 
 ## Feature branch deployment
@@ -159,6 +182,7 @@ Composition fails for duplicate item names, invalid FOS IDs, missing dependencie
 Run the **Create or Update Feature Branch** workflow with a feature name and choose a deployment scope:
 
 ```text
+core
 admin-monitoring
 cost-analysis
 cost-allocation

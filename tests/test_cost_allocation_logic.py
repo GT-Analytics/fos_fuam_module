@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = REPO_ROOT / "src" / "modules" / "cost-allocation"
 INIT_NOTEBOOK = MODULE / "Init_Cost_Allocation_Lakehouse_Tables.Notebook" / "notebook-content.ipynb"
 LOAD_NOTEBOOK = MODULE / "Load_Cost_Allocation.Notebook" / "notebook-content.ipynb"
-FUAM_DEFINITIONS = REPO_ROOT / "data" / "modules" / "admin-monitoring" / "table_definitions.snappy.parquet"
+FUAM_DEFINITIONS = REPO_ROOT / "data" / "modules" / "core" / "table_definitions.snappy.parquet"
 FCA_MODEL = REPO_ROOT / "src" / "modules" / "cost-analysis" / "Cost_Analysis_Core_SM.SemanticModel" / "definition" / "tables"
 
 # The columns of the FUAM and FCA tables that the load reads. The synthetic tables have exactly these columns;

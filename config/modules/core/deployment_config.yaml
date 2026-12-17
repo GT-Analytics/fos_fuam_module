@@ -1,0 +1,47 @@
+workspace: "FOS"
+connections:
+  pbi_connection: fos pbi-service-api admin
+  fabric_connection: fos fabric-service-api admin
+
+connection_specs:
+  pbi_connection:
+    base_url: https://api.powerbi.com/v1.0/myorg/admin
+    audience: https://analysis.windows.net/powerbi/api
+  fabric_connection:
+    base_url: https://api.fabric.microsoft.com/v1/admin
+    audience: https://api.fabric.microsoft.com
+
+lakehouse_schemas:
+  FOS_Lakehouse.Lakehouse:
+    - adm
+    - staging
+    - config
+
+post_deployment:
+  jobs:
+    - item: Init_FOS_Core_Lakehouse_Tables.Notebook
+      parameters:
+        _inlineInstallationEnabled:
+          type: Bool
+          value: true
+  sql_endpoints:
+    - FOS_Lakehouse.Lakehouse
+
+folders:
+  - name: Core
+    folders:
+      - name: Deployment
+        items:
+          - Init_FOS_Core_Lakehouse_Tables.Notebook
+      - name: Workspaces
+        items:
+          - 02_Transfer_Workspaces_Unit.Notebook
+          - Load_PBI_Workspaces_E2E.DataPipeline
+      - name: Capacities
+        items:
+          - 01_Transfer_Capacities_Unit.Notebook
+          - Load_Capacities_E2E.DataPipeline
+      - name: Active Items
+        items:
+          - 01_Transfer_Active_Items_Unit.Notebook
+          - Load_Items_E2E.DataPipeline

@@ -1,0 +1,12 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+    "metadata": {
+        "type": "Notebook",
+        "displayName": "Init_FOS_Core_Lakehouse_Tables",
+        "description": "Imported from fab"
+    },
+    "config": {
+        "version": "2.0",
+        "logicalId": "3b4b5254-ee48-3f43-97d6-7036b3624360"
+    }
+}
