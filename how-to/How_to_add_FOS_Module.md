@@ -139,6 +139,8 @@ On `feature/fos_v_0_9`, **Actions > Update FOS Resources > Run workflow > capaci
 
 The workflow previews by default: it validates the export without committing. To review definitions yourself, run `python cicd\export_module.py --module capacity-utilization` locally with Fabric CLI authenticated to the source tenant. Review the files for embedded credentials and tenant-specific settings before selecting **publish_definitions** in the workflow. The module is export-only, not deployable: data, connections, and cross-workspace bindings are not migrated by this update.
 
+The [deployment order](../config/modules/capacity-utilization/deployment_order.json) is maintained separately from the export inventory. It records the dependency sequence for future deployment; it does not enable the module or rebind the raw definitions to a target workspace.
+
 `current_fos_version.json` is module release metadata and is not copied into the temporary deployment payload. Other data filenames must be unique across modules unless their contents are identical.
 
 ## Validation
