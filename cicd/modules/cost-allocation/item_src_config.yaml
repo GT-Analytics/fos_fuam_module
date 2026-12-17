@@ -1,4 +1,4 @@
-workspace: 'FOS#feature_cost_allocation'
+workspace: 'FOS#fos_v_0_9'
 
 items:
   - FOS_Lakehouse.Lakehouse
