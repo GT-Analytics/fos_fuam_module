@@ -29,7 +29,10 @@ class ComposeReleaseTests(unittest.TestCase):
         self.assertFalse((core / "src" / "Load_FOS_Data_E2E.DataPipeline").exists())
 
         bundled = self.root / "with-admin"
-        self.assertEqual(compose_release(repo, bundled, "admin-monitoring")["modules"], ["core", "admin-monitoring"])
+        self.assertEqual(
+            compose_release(repo, bundled, "admin-monitoring")["modules"],
+            ["core", "capacity-utilization-history", "admin-monitoring"],
+        )
         order = json.loads((bundled / "config" / "deployment_order.json").read_text(encoding="utf-8"))
         names = [entry["name"] for entry in order]
         orchestrator = (bundled / "src" / "Load_FOS_Data_E2E.DataPipeline" / "pipeline-content.json").read_text(encoding="utf-8")

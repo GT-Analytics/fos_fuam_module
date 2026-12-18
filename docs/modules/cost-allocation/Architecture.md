@@ -17,8 +17,8 @@ The chosen design is **curated Delta tables plus a Direct Lake model**. Views we
 
 ## Design rules
 
-* **Independent.** The module reads `adm`, `capacity_metrics` and `cost` and writes only to `allocation`. A test checks that the notebooks never write to another schema. Installing the module changes no existing item of Admin Monitoring or Cost Analysis.
-* **Optional.** `enabled: false` in `config/release.yaml`: it is not part of `all`. Selecting it adds its two dependencies.
+* **Isolated writes.** The notebooks read `adm` (Admin Monitoring), `capacity_metrics` (Capacity Metrics History) and `cost` (Cost Analysis), and write only to `allocation`. A test checks that the notebooks never write to another schema.
+* **Optional.** Selecting `cost-allocation` composes its three direct dependencies and their shared Core dependency. `all` only includes Cost Allocation if it is enabled in `config/release.yaml`.
 * **Same conventions as FOS.** Module folders, deterministic item ids (`uuid3(NAMESPACE_DNS, "FOS" + name)`), schema-enabled `FOS_Lakehouse`, schema created by the initialization notebook, post-deployment job, tables of other schemas read as `<schema>.<table>` (never `FOS_Lakehouse.<schema>.<table>`), temporary views registered from DataFrames (`spark.sql("SELECT ...").createOrReplaceTempView(...)`, never `CREATE TEMP VIEW` with SQL text): in Fabric (Spark 4.1) a text view that names a schema-qualified table fails as soon as it is used, Direct Lake partitions with `schemaName`.
 * **Nothing hard-coded.** No tenant, capacity, workspace or customer identifier in the notebooks, pipeline or model. Business assignments live in `config_*` tables.
 * **Safe to rerun.** The initialization never overwrites settings, the load is idempotent.
@@ -157,7 +157,7 @@ All relationships are many-to-one, single direction, from the facts to the dimen
 | `display_data` | false | Display the validation results in the notebook output. |
 | `fail_on_error` | true | Fail the run when an ERROR check fails. |
 
-Schedule it **once a day after** `Load_FOS_Data_E2E` (capacity metrics) and `Load Cost_Analysis E2E`. The pipeline does not call the other pipelines: the modules stay independent. Direct Lake picks the new data up when the model setting *Keep your Direct Lake data up to date* is on (the default); otherwise refresh the model after the load.
+Schedule it **once a day after** `Load_Capacity_Metrics_E2E`, `Load_FOS_Data_E2E` (Admin Monitoring inventory) and `Load Cost_Analysis E2E`. The allocation pipeline does not call these pipelines itself. Direct Lake picks the new data up when the model setting *Keep your Direct Lake data up to date* is on (the default); otherwise refresh the model after the load.
 
 ## Report
 

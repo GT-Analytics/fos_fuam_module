@@ -1,0 +1,30 @@
+[
+    {
+        "name": "FOS.Workspace",
+        "fos_id": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38"
+    },
+    {
+        "name": "FOS_Lakehouse.Lakehouse",
+        "fos_id": "169b8e49-1247-331d-a665-aaa4afed18cc"
+    },
+    {
+        "name": "FOS_Capacity_Utilization_Config.VariableLibrary",
+        "fos_id": "33ddc17d-7578-3f04-8317-66a7310f850c"
+    },
+    {
+        "name": "01_Transfer_CapacityMetricData_Timepoints_Unit.Notebook",
+        "fos_id": "566de09d-e22b-344c-abce-926d9711a9ee"
+    },
+    {
+        "name": "02_Transfer_CapacityMetricData_ItemKind_Unit.Notebook",
+        "fos_id": "6fdbea7b-ccc3-3932-8bc9-3e086e2f9002"
+    },
+    {
+        "name": "03_Transfer_CapacityMetricData_ItemOperation_Unit.Notebook",
+        "fos_id": "8e0ef3d3-4385-36a6-85ed-0a7aab9b28b9"
+    },
+    {
+        "name": "Load_Capacity_Metrics_E2E.DataPipeline",
+        "fos_id": "1ece8f23-c454-3431-b8d5-3771b680b676"
+    }
+]

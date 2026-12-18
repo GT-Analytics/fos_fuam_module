@@ -12,3 +12,4 @@ items:
   - Load_Capacities_E2E.DataPipeline
   - 01_Transfer_Active_Items_Unit.Notebook
   - Load_Items_E2E.DataPipeline
+  - Load_Core_E2E.DataPipeline

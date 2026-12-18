@@ -37,7 +37,7 @@ on:
         type: string
         default: ''
       module_ids:
-        description: 'Modules to deploy; empty or all deploys every enabled module'
+        description: 'Modules to deploy; empty or all includes Cost Allocation and Capacity Utilization'
         required: false
         type: string
         default: ''
@@ -196,14 +196,13 @@ jobs:
           Write-Host "Configured group admin access for workspace '$workspaceName'."
 
       - name: Import Capacity Utilization
-        if: env.SELECTED_MODULES == 'capacity-utilization'
+        if: env.SELECTED_MODULES == 'all' || env.SELECTED_MODULES == 'capacity-utilization'
         shell: pwsh
         run: |
           python -m cicd.release.deploy_capacity_utilization --workspace "$env:FOS_WORKSPACE_NAME"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Deploy FOS via Python script
-        if: env.SELECTED_MODULES != 'capacity-utilization'
         shell: pwsh
         run: |
           $currentBranch = git branch --show-current

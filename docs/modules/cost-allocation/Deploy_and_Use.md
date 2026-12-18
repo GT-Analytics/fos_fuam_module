@@ -7,34 +7,36 @@ How to enable the optional module, configure it, run it, read the results and re
 
 ## Before you start
 
-* Admin Monitoring is deployed **and has loaded the capacity metrics** (`capacity_metrics.capacity_metrics_by_item_by_operation_by_day` is not empty).
-* Cost Analysis is deployed **and has loaded the Azure cost** (`cost.focus_fabric` is not empty).
+* Capacity Metrics History (`capacity-utilization-history`) has loaded `capacity_metrics.capacity_metrics_by_item_by_operation_by_day` in the shared, schema-enabled `FOS_Lakehouse`. The source is daily Capacity Metrics app history by item and operation. Allocation reads `DateKey` (a yyyyMMdd key castable to integer), `CapacityId`, `WorkspaceId`, `ItemId`, `ItemKind` and additive `TotalCUs` in CU seconds. Real-Time Intelligence Capacity Utilization events are not a substitute for this table.
+* Admin Monitoring has loaded `adm.capacities`, `adm.workspaces`, `adm.active_items`, `adm.domains_flatten` and `adm.workspace_tags`.
+* Cost Analysis has loaded `cost.focus_fabric`, `cost.meters`, `cost.resources` and `cost.subscriptions`. `cost.focus_fabric` must be nonempty to allocate Azure costs.
 * The capacities you want to allocate are Azure `Microsoft.Fabric/capacities` resources (F SKUs) that Admin Monitoring can see.
 
-The load works without these conditions, but it then reports what is missing (`NO_CONSUMPTION_DATA_AT_ALL`, `COST_WITHOUT_CONSUMPTION_DATA`, ...) instead of allocating.
+The source tables must exist before the load runs. If tables exist but rows are missing, the load reports what is missing (`NO_CONSUMPTION_DATA_AT_ALL`, `COST_WITHOUT_CONSUMPTION_DATA`, ...) instead of allocating.
 
 ## 1. Enable the module
 
-The module is **not part of the default release** (`enabled: false` in `config/release.yaml`), so `all` does not deploy it. Pick one of these ways.
+`all` selects the modules enabled in `config/release.yaml`. To deploy Cost Allocation when it is disabled there, select it explicitly.
 
 **From the Deploy_FOS notebook.** Set `modules_to_deploy` in the parameter cell:
 
 | Value | Deploys |
 |---|---|
-| `"cost-allocation"` | Cost Allocation, plus Admin Monitoring and Cost Analysis, which it depends on (existing items are updated in place) |
-| `"admin-monitoring,cost-analysis,cost-allocation"` | The three modules |
+| `"cost-allocation"` | Cost Allocation plus Capacity Metrics History, Admin Monitoring, Cost Analysis and Core (existing items are updated in place) |
 
 **From the GitHub workflows.** *Create or Update Feature Branch* and *Deploy FOS from Repo* have a `cost-allocation` scope.
 
-**Always include it.** Set `enabled: true` for `cost-allocation` in `config/release.yaml`; `all` then deploys it.
+**Control default inclusion.** Set `enabled: true` for `cost-allocation` in `config/release.yaml` to include it in `all`; set `enabled: false` to require explicit selection.
 
 The deployment runs `Init_Cost_Allocation_Lakehouse_Tables` as a post-deployment job. It creates the `allocation` schema in `FOS_Lakehouse`, the tables and the default cost pool policy. Running it again is safe: tables are kept, missing columns are added, your settings are not touched.
 
 The deployment replaces the placeholder connection of `Cost_Allocation_SM` with the SQL endpoint of `FOS_Lakehouse`, like for the other FOS semantic models.
 
+A definitions-only import does not initialize the `allocation` tables or refresh the Direct Lake model. Do not treat item creation or a definition read-back as proof the report is ready; initialization, SQL endpoint metadata sync and model refresh are separate operations.
+
 ## 2. First run
 
-Run `Load_Cost_Allocation_E2E` once with the defaults (`reload_days = 45`). The first run computes the **whole history** that the two modules hold, whatever `reload_days` is.
+Run `Load_Cost_Allocation_E2E` once with the defaults (`reload_days = 45`). The first run computes the **whole available history**, whatever `reload_days` is.
 
 Look at the result in the pipeline output, or in `allocation.validation_results`:
 
@@ -102,7 +104,7 @@ VALUES ('<meter name as in cost.meters>', 'CAPACITY_USED', 'chargeback this mete
 
 ## 4. Schedule
 
-Schedule `Load_Cost_Allocation_E2E` once a day, **after** the FOS data load (capacity metrics) and the Cost Analysis load. Parameters:
+Schedule `Load_Cost_Allocation_E2E` once a day, **after** `Load_Capacity_Metrics_E2E`, the Admin Monitoring inventory load and the Cost Analysis load. Parameters:
 
 | Parameter | Default | Use |
 |---|---|---|
@@ -110,7 +112,7 @@ Schedule `Load_Cost_Allocation_E2E` once a day, **after** the FOS data load (cap
 | `display_data` | false | Show the validation results in the notebook output. |
 | `fail_on_error` | true | Fail the pipeline when an ERROR check fails. Set to false only to investigate. |
 
-The Capacity Metrics app keeps about 14 days and FUAM loads 3 days per run by default. If the FUAM load does not run daily, consumption days are missing and the corresponding cost stays unallocated.
+The Capacity Metrics app keeps about 14 days and Capacity Metrics History loads 3 days per run by default. If the history load misses days, the corresponding cost stays unallocated.
 
 Do not run two loads at the same time, and do not schedule the pipeline while the FUAM or the Cost Analysis load is still running: the result of a run is only as complete as the data it reads. A run that is cancelled or fails is repaired by the next one, and so is what two overlapping runs left behind (the next run compares every published day with its sources).
 
@@ -149,8 +151,8 @@ All checks are listed in [Validation](Validation.md#checks-of-every-run). The on
 | Part of the Azure cost is not allocated, reason `UNMAPPED_CAPACITY` | `COST_OF_UNMAPPED_CAPACITIES` | The Azure capacity has no FUAM capacity of the same name: it is not monitored, or it was renamed. Check `dim_capacity`, add an override. |
 | A FUAM capacity is `AMBIGUOUS` | `AMBIGUOUS_CAPACITY_MAPPING` | Several Azure resources have its name. Add a row to `config_capacity_map_override`. |
 | A FUAM capacity is `OVERRIDE_INVALID` | `INVALID_CAPACITY_OVERRIDE` | `Note` in `dim_capacity` tells why: a row has no resource, the resource does not exist, is not a Fabric capacity, the FUAM capacity does not exist, or the capacity has two different resources. Fix or remove the row. The name match is not used as long as an override exists. |
-| Cost stays unallocated with reason `NO_CONSUMPTION` | `COST_WITHOUT_CONSUMPTION_DATA` | No capacity metrics for those days: before FOS was deployed, or the FUAM load did not run. Run the FUAM capacity metrics load. |
-| Everything is unallocated | `NO_CONSUMPTION_DATA_AT_ALL` | The capacity metrics table is empty. Configure and run the Admin Monitoring capacity metrics load first. |
+| Cost stays unallocated with reason `NO_CONSUMPTION` | `COST_WITHOUT_CONSUMPTION_DATA` | No capacity metrics for those days: before FOS was deployed, or the history load did not run. Check `Load_Capacity_Metrics_E2E`. |
+| Everything is unallocated | `NO_CONSUMPTION_DATA_AT_ALL` | The capacity metrics table is empty. Configure and run `Load_Capacity_Metrics_E2E` first. |
 | The load succeeded but there is nothing in the facts | `NO_COST_DATA` | `cost.focus_fabric` has no cost line with a charge date: run the Cost Analysis load first. |
 | Cost in the `OTHER` pool | `UNCLASSIFIED_METER_COST` | Meter that the Cost Analysis reference does not really know (its state is not GA or Preview, typically a new meter that Cost Analysis added itself), or without reference. Update Cost Analysis (new `Meters.csv`) or use `config_meter_pool_override`. |
 | Cost lines are missing in the facts | `COST_WITHOUT_CHARGE_DATE` | Lines of `cost.focus_fabric` without a charge date belong to no day. Check the Cost Analysis load. |
@@ -164,15 +166,15 @@ All checks are listed in [Validation](Validation.md#checks-of-every-run). The on
 
 ## Remove the module
 
-1. Delete the items of the *Cost Allocation* folder (semantic model, pipeline, the two notebooks), or run `fab rm` on them.
+1. Delete the items of the *Cost Allocation* folder (report, semantic model, pipeline and the two notebooks), or run `fab rm` on them.
 2. In a notebook attached to `FOS_Lakehouse`: `DROP SCHEMA IF EXISTS allocation CASCADE`.
-3. Remove `cost-allocation` from `modules_to_deploy` or keep `enabled: false`.
+3. If you deploy `all`, set `enabled: false` for `cost-allocation` in `config/release.yaml`. If you deploy an explicit list, omit `cost-allocation` from it.
 
-Admin Monitoring and Cost Analysis are not changed by the module, so nothing else needs to be done.
+The allocation load does not write to Admin Monitoring, Capacity Metrics History or Cost Analysis tables, so nothing else needs to be removed.
 
 ## For maintainers
 
-* **Publish:** run *Sync to FOS Release Repo* with module `cost-allocation`. It copies `config`, `data`, `src` and `docs/modules/cost-allocation`. The workflow does not change the release-owned `config/release.yaml`: **add the `cost-allocation` entry (`enabled: false`, `order: 30`) to the `config/release.yaml` of the release repository**, otherwise its composition fails with "Module payloads are not declared".
+* **Publish:** *Sync to FOS Release Repo* with module `cost-allocation` copies only the allocation payload (`config`, `data`, `src` and `docs/modules/cost-allocation`), not its dependencies or the release-owned `config/release.yaml`. Publish it alongside compatible Core, Capacity Metrics History, Admin Monitoring and Cost Analysis payloads. In the release manifest, declare the history module before Admin Monitoring and Cost Allocation, and put Cost Allocation after its dependencies. Check `compose_release.py --module cost-allocation` on the release repository before deploying.
 * **Validate:** `python -m unittest discover -s tests -p "test_*.py"` and `python cicd/release/compose_release.py --module cost-allocation --output <folder>`. The tests need `pyyaml` and `duckdb` (`pandas` and `pyarrow` for the check of the FUAM table definitions).
 * **Edit the logic:** the SQL lives in the notebooks. Keep it within the subset that both Spark SQL and DuckDB run, and extend `tests/test_cost_allocation_logic.py` with a scenario.
 * **Export from a workspace:** `update-resources` with module `cost-allocation` replaces the files of the module with the items of the development workspace (set in `cicd/modules/cost-allocation/item_src_config.yaml`). The semantic model then contains the real SQL endpoint instead of the placeholder; the deployment replaces whatever it finds.

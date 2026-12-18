@@ -1,11 +1,11 @@
 # Fabric Cost Allocation (optional module)
 
-Allocates the **actual Azure cost of your Fabric capacities** (from the [Fabric Cost Analysis](../cost-analysis/README.md) module) to **workspaces, items, teams and business units** in proportion to their **CU consumption** (from the FOS Admin Monitoring module).
+Allocates the **actual Azure cost of your Fabric capacities** (from the [Fabric Cost Analysis](../cost-analysis/README.md) module) to **workspaces, items, teams and business units** in proportion to their **CU consumption** (from Capacity Metrics History).
 
 > [!IMPORTANT]
 > **Allocated cost is a calculation, not an Azure bill.** The Azure cost of a capacity is a fact. The part of it that is attributed to a workspace is an estimate that follows a documented methodology ([Methodology](Methodology.md)). Everything the module cannot allocate with CU consumption (idle capacity, storage, autoscale, pause surcharges, days without consumption data, capacities it cannot map) stays visible as **not allocated**, and a set of checks proves that no cost is lost or counted twice. Never present an allocated figure as an invoice or as the cost the Azure bill shows for a workspace.
 
-The module is **optional and independent**: it is not part of the default FOS release, it only *reads* the tables of the two modules it depends on, it writes only to its own `allocation` schema, and it can be removed without any impact on them.
+The module is **optional**. It reads tables produced by Admin Monitoring, Capacity Metrics History and Cost Analysis, and writes only to its own `allocation` schema.
 
 ## What you get
 
@@ -13,7 +13,7 @@ The module is **optional and independent**: it is not part of the default FOS re
 |---|---|
 | `Init_Cost_Allocation_Lakehouse_Tables` (notebook) | Creates the `allocation` schema and tables in `FOS_Lakehouse` after each deployment. Safe to run again, never overwrites your settings. |
 | `Load_Cost_Allocation` (notebook) | Classifies the Azure cost into cost pools, allocates it to items and workspaces, reconciles and validates the result. |
-| `Load_Cost_Allocation_E2E` (pipeline) | Runs the notebook with parameters (`reload_days`, `display_data`, `fail_on_error`). Schedule it after the Admin Monitoring and Cost Analysis loads. |
+| `Load_Cost_Allocation_E2E` (pipeline) | Runs the notebook with parameters (`reload_days`, `display_data`, `fail_on_error`). Schedule it after the Capacity Metrics History, Admin Monitoring and Cost Analysis loads. |
 | `Cost_Allocation_SM` (semantic model) | Direct Lake model over the `allocation` tables with the measures for allocated cost, Azure cost, reconciliation and data quality. |
 | `allocation` tables | `config_*` (your settings), `dim_*`, `fact_*`, `validation_results`, `run_log`. See the [data dictionary](Architecture.md#tables-of-the-allocation-schema). |
 
@@ -28,8 +28,10 @@ The module is **optional and independent**: it is not part of the default FOS re
 ```mermaid
 flowchart LR
     subgraph FUAM[Admin Monitoring]
-        M[capacity_metrics_by_item_by_operation_by_day]
         D[adm.capacities / workspaces / active_items / domains / tags]
+    end
+    subgraph HISTORY[Capacity Metrics History]
+        M[capacity_metrics_by_item_by_operation_by_day]
     end
     subgraph FCA[Cost Analysis]
         F[cost.focus_fabric + meters + resources]
@@ -49,14 +51,15 @@ flowchart LR
 
 ## Requirements
 
-* **Admin Monitoring** deployed and loaded, **including the capacity metrics** (`capacity_metrics.capacity_metrics_by_item_by_operation_by_day`), plus `adm.capacities`, `adm.workspaces` and `adm.active_items`.
+* **Capacity Metrics History** (`capacity-utilization-history`) deployed and loaded into `capacity_metrics.capacity_metrics_by_item_by_operation_by_day`. The separate Real-Time Intelligence Eventstream/Eventhouse does not produce this Delta table.
+* **Admin Monitoring** deployed and loaded for `adm.capacities`, `adm.workspaces`, `adm.active_items`, `adm.domains_flatten` and `adm.workspace_tags`.
 * **Cost Analysis** deployed and loaded for the Azure cost of the Fabric capacities (`cost.focus_fabric`).
-* Both modules in the same FOS workspace and `FOS_Lakehouse` (this is how FOS deploys them).
+* All three sources in the same schema-enabled `FOS_Lakehouse` as the allocation notebooks (the standard FOS deployment).
 * The capacities you want to allocate are billed through Azure `Microsoft.Fabric/capacities` resources (F SKUs) and are visible in Admin Monitoring.
 
 ## Enable and use
 
-1. **Deploy** the module: it is not part of `all`. Select `cost-allocation` in the deployment (the two modules it needs are added automatically), or set `enabled: true` for it in `config/release.yaml`.
+1. **Deploy** the module: select `cost-allocation` to include it and its dependencies. If it is disabled in `config/release.yaml`, `all` does not select it.
 2. **Check the capacity mapping** in `allocation.dim_capacity` (`MatchStatus`) and add overrides where needed.
 3. **Map workspaces** to business units and teams in `allocation.config_workspace_mapping` (optional: the Fabric domain is used otherwise).
 4. **Review the cost pool policy** in `allocation.config_cost_pool_policy` (optional).

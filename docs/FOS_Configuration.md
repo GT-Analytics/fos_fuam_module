@@ -20,10 +20,8 @@ Source: [deployment notebook](../scripts/Deploy_FOS.ipynb),
 | `current_branch` | `None` | With `git_repository_full_name`, rewrites matching raw GitHub references inside deployed definitions. |
 | `git_repository_full_name` | `None` | Repository owner/name for that rewrite; not a download-source selector. |
 
-Currently enabled modules are `core`, `admin-monitoring`, and `cost-analysis`.
-`cost-allocation` is opt-in and adds Admin Monitoring and Cost Analysis dependencies.
-`capacity-utilization` is opt-in, `runner_only`, and uses the dedicated import below.
-Do not assume `"all"` includes disabled modules.
+The deployment notebook includes `core`, `capacity-utilization-history`, `admin-monitoring`, `cost-analysis`, and `cost-allocation` by default.
+The GitHub workflow also imports the runner-only Capacity Utilization RTI items for `all` or `capacity-utilization`.
 
 Safe direct-notebook example (review the target and permissions first):
 
@@ -157,7 +155,7 @@ examples, prerequisites and validation. Allocated cost is a calculation, not a b
 
 ## Capacity Utilization: dedicated import
 
-Select **only** `capacity-utilization` in Deploy FOS from Repo. The workflow invokes
+Select `all` or `capacity-utilization` alone in Deploy FOS from Repo. The workflow invokes
 the [dedicated importer](../cicd/release/deploy_capacity_utilization.py), not the
 ordinary composed-notebook path. The target must already have a Fabric capacity.
 The importer binds the initial Eventstream to that capacity and rebinds database,

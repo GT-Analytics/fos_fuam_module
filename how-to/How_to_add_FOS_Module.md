@@ -151,7 +151,9 @@ On `feature/fos_v_0_9`, **Actions > Update FOS Resources > Run workflow > capaci
 
 The workflow previews by default: it validates the export without committing or deploying. To review definitions yourself, run `python cicd\export_module.py --module capacity-utilization` locally with Fabric CLI authenticated to the source tenant. Review the files for embedded credentials and tenant-specific settings before selecting **publish_definitions** in the workflow.
 
-After publishing the definitions, run **Deploy FOS from Repo** and select `capacity-utilization` by itself. This opt-in import follows the [deployment order](../config/modules/capacity-utilization/deployment_order.json) and binds the Eventstream to the target workspace's capacity and KQL database. It rebinds the pipeline, dashboard and saved KQL tab to target items. A new database is created as `Capacity_Utilization` to satisfy the API's naming rules. It does not import historical data or pipeline schedules, change existing schedules, or run the updater notebook. Do not schedule the exported updater if you only want the target capacity: it discovers all accessible capacities when run.
+After publishing the definitions, run **Deploy FOS from Repo** with `all` or select `capacity-utilization` alone. The RTI import follows the [deployment order](../config/modules/capacity-utilization/deployment_order.json) and binds the Eventstream to the target workspace's capacity and KQL database. It rebinds the pipeline, dashboard and saved KQL tab to target items. A new database is created as `Capacity_Utilization` to satisfy the API's naming rules. The RTI import does not import historical data or pipeline schedules, change existing schedules, or run the updater notebook. Do not schedule the exported updater if you only want the target capacity: it discovers all accessible capacities when run.
+
+Use **Update FOS Resources > capacity-utilization-history** for the separate historical Capacity Metrics artifacts. The Admin Monitoring pipeline retains its call to that module's loader.
 
 The deployment identity needs permission to create or update items in the target workspace and subscribe to the target capacity's events.
 
@@ -205,7 +207,7 @@ all
 - If `feature/<name>` does not exist, it is created from `main`.
 - If it exists, current `main` is merged into the feature branch and its existing commits are preserved.
 - The selected module is passed directly to deployment; other enabled modules in `config/release.yaml` are not deployed. The dependencies of the selected module are added.
-- `all` deploys every enabled module to the branch workspace. Optional modules (`enabled: false`, for example `cost-allocation`) are not part of `all`.
+- `all` deploys every enabled module (including Cost Allocation) to the branch workspace and imports Capacity Utilization RTI through its dedicated importer.
 - The same deployment script runs for creation and update, so existing Fabric items in the feature workspace are updated in place.
 
 The standalone **Deploy FOS from Repo** workflow uses the same dropdown. Reusable workflow callers may still provide a comma-separated `module_ids` value programmatically.

@@ -120,22 +120,6 @@
         "fos_id": "87274c81-d249-39e9-9407-40ec21598166"
     },
     {
-        "name": "01_Transfer_CapacityMetricData_Timepoints_Unit.Notebook",
-        "fos_id": "566de09d-e22b-344c-abce-926d9711a9ee"
-    },
-    {
-        "name": "02_Transfer_CapacityMetricData_ItemKind_Unit.Notebook",
-        "fos_id": "6fdbea7b-ccc3-3932-8bc9-3e086e2f9002"
-    },
-    {
-        "name": "03_Transfer_CapacityMetricData_ItemOperation_Unit.Notebook",
-        "fos_id": "8e0ef3d3-4385-36a6-85ed-0a7aab9b28b9"
-    },
-    {
-        "name": "Load_Capacity_Metrics_E2E.DataPipeline",
-        "fos_id": "1ece8f23-c454-3431-b8d5-3771b680b676"
-    },
-    {
         "name": "01_Tags_Unit.Notebook",
         "fos_id": "e4f6c28c-40a5-3b60-8db5-a12e685ab746"
     },

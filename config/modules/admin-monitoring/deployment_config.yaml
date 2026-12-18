@@ -20,7 +20,6 @@ lakehouse_schemas:
     - adm
     - staging
     - config
-    - capacity_metrics
 
 post_deployment:
   jobs:
@@ -70,12 +69,6 @@ folders:
           - 02_FOS_Lakehouse_Optimization.Notebook
           - Maintenance_for_FOS.DataPipeline
           - 01_Create_Snapshot_Tables_Unit.Notebook
-      - name: Capacity Metrics
-        items:
-          - 01_Transfer_CapacityMetricData_Timepoints_Unit.Notebook
-          - 02_Transfer_CapacityMetricData_ItemKind_Unit.Notebook
-          - 03_Transfer_CapacityMetricData_ItemOperation_Unit.Notebook
-          - Load_Capacity_Metrics_E2E.DataPipeline
       - name: Reporting
         items:
           - FOS_Core_SM.SemanticModel

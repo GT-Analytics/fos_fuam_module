@@ -1,0 +1,17 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/variableLibrary/definition/variables/1.0.0/schema.json",
+    "variables": [
+        {
+            "name": "metric_workspace",
+            "type": "String",
+            "value": "",
+            "note": "Workspace ID of the Microsoft Fabric Capacity Metrics app semantic model."
+        },
+        {
+            "name": "metric_dataset",
+            "type": "String",
+            "value": "",
+            "note": "Semantic model ID of the Microsoft Fabric Capacity Metrics app."
+        }
+    ]
+}

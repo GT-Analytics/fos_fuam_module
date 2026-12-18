@@ -17,7 +17,7 @@ This page explains how the Azure cost of Fabric capacities is allocated to works
 
 The two modules were not built to be joined. This table is what was found when reading their notebooks, table definitions and semantic models.
 
-| Aspect | FUAM (Admin Monitoring) | FCA (Cost Analysis) | Consequence for the allocation |
+| Aspect | Capacity Metrics History | FCA (Cost Analysis) | Consequence for the allocation |
 |---|---|---|---|
 | Source | Fabric Capacity Metrics app, table "Metrics By Item Operation And Day" | Azure Cost Management export in FOCUS format | Independent sources with different refresh times |
 | Table used | `capacity_metrics.capacity_metrics_by_item_by_operation_by_day` | `cost.focus_fabric` (+ `meters`, `resources`, `subscriptions`) | |
@@ -140,7 +140,7 @@ Method A is the default because it is the only one that can be explained in one 
 * **Billable and non-billable CU.** `TotalCUs` is the CU of the Capacity Metrics app. Whether non-billable operations are included could not be determined from the FUAM notebooks, so they would take part of the cost. *Assumed*: negligible.
 * **Time zone.** Cost days and consumption days are assumed to be UTC. A shift moves cost between neighbouring days, and between two months at the first and the last day of a month.
 * **Smoothing and bursting.** Fabric smooths consumption over time, the allocation attributes by day of operation. Day values are noisy, month values converge.
-* **History.** Consumption exists only from the FOS deployment. FUAM loads 3 days per run by default and the Capacity Metrics app keeps about 14 days: a gap in the FUAM loads is a gap in the allocation.
+* **History.** Consumption is limited to the days retained by Capacity Metrics History. It loads 3 days per run by default; the Capacity Metrics app keeps about 14 days. A gap in recorded history is a gap in the allocation.
 * **Business units are current-state.** Mapping, domain and name changes are applied to the whole history, there is no versioned assignment.
 * **Several currencies.** Amounts are allocated per currency and never added up; the semantic model shows no total across currencies, and a cost line without a currency is a currency of its own (`(unknown)`). An Azure resource is billed in one currency. If a capacity day has cost in two, its consumption is repeated for each currency (CU consumption is then counted twice): this is reported (`CAPACITY_BILLED_IN_SEVERAL_CURRENCIES`) and not corrected.
 * **The facts are published table by table.** Delta has no transaction across tables, so a run that fails can leave a window half rebuilt until the next run. The run is logged and the pipeline fails; the next run repairs the facts, whatever its own length, because it compares every published day with its sources.

@@ -7,6 +7,7 @@ reference_items:
   - Load_Items_E2E.DataPipeline
   - Load_Capacities_E2E.DataPipeline
   - Load_PBI_Workspaces_E2E.DataPipeline
+  - Load_Capacity_Metrics_E2E.DataPipeline
 
 items:
   - FOS_Lakehouse.Lakehouse
@@ -47,11 +48,6 @@ items:
   - Load_WidelyShared_OrganizationLinks_E2E.DataPipeline
   - Load_WidelyShared_PublishedToWeb_E2E.DataPipeline
 
-
-  - 01_Transfer_CapacityMetricData_Timepoints_Unit.Notebook
-  - 02_Transfer_CapacityMetricData_ItemKind_Unit.Notebook
-  - 03_Transfer_CapacityMetricData_ItemOperation_Unit.Notebook
-  - Load_Capacity_Metrics_E2E.DataPipeline
 
   - 01_Tags_Unit.Notebook
   - Load_Tags_E2E.DataPipeline
