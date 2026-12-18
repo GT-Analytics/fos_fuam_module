@@ -48,12 +48,13 @@ class CapacityUtilizationImportTests(unittest.TestCase):
                 self.assertTrue((output / "data" / "fos_rti_deployment" / "__init__.py").is_file())
 
     def test_workflow_utilization_scope_includes_core_before_utilization(self):
-        workflow = yaml.load(
-            (ROOT / ".github" / "workflows" / "deploy-fos-from-repo.yml").read_text(encoding="utf-8"),
-            Loader=yaml.BaseLoader,
-        )
-        scope = workflow["on"]["workflow_dispatch"]["inputs"]["module_id"]
-        self.assertIn("capacity-utilization", scope["options"])
+        for filename in ("create-feature-branch.yml", "deploy-fos-from-repo.yml"):
+            with self.subTest(workflow=filename):
+                path = ROOT / ".github" / "workflows" / filename
+                workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+                scope = workflow["on"]["workflow_dispatch"]["inputs"]["module_id"]
+                self.assertEqual(scope["type"], "choice")
+                self.assertIn("capacity-utilization", scope["options"])
         self.assertEqual(self.summary["modules"], ["core", "capacity-utilization"])
         names = [entry["name"] for entry in self.order]
         self.assertLess(

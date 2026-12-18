@@ -202,12 +202,13 @@ core
 admin-monitoring
 cost-analysis
 cost-allocation
+capacity-utilization
 all
 ```
 
 - If `feature/<name>` does not exist, it is created from `main`.
 - If it exists, current `main` is merged into the feature branch and its existing commits are preserved.
-- The selected module is passed directly to deployment; other enabled modules in `config/release.yaml` are not deployed. The dependencies of the selected module are added.
+- The selected module is passed directly to deployment with its dependencies. For example, `capacity-utilization` deploys Core and Capacity Utilization, but not Admin Monitoring.
 - `all` deploys every enabled module to the branch workspace. Optional modules (`enabled: false`, for example `cost-allocation`) are not part of `all`.
 - The same deployment script runs for creation and update, so existing Fabric items in the feature workspace are updated in place.
 

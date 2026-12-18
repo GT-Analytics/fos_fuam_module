@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       module_id:
-        description: 'Module deployment scope'
+        description: 'Module deployment scope (capacity-utilization = Utilization; dependencies included)'
         required: true
         type: choice
         options:
@@ -16,6 +16,7 @@ on:
           - admin-monitoring
           - cost-analysis
           - cost-allocation
+          - capacity-utilization
           - all
         default: admin-monitoring
 
