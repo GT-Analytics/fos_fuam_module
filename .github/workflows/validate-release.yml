@@ -15,6 +15,7 @@ on:
       - 'src/modules/**'
       - 'tests/**'
       - '.github/workflows/update-table-definitions.yml'
+      - '.github/workflows/validate-release.yml'
   workflow_dispatch:
 
 env:
@@ -36,7 +37,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install validation dependencies
-        run: pip install pyyaml duckdb pandas pyarrow
+        run: pip install pyyaml duckdb pandas pyarrow azure-identity
 
       - name: Run composer tests
         run: python -m unittest discover -s tests -p 'test_*.py'
