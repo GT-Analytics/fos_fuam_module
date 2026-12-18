@@ -15,16 +15,15 @@ Set `modules_to_deploy` in the common [Deploy_FOS.ipynb](../scripts/Deploy_FOS.i
 | Your goal | Exact value | Effective scope |
 |---|---|---|
 | Workspace, capacity, and active-item collection only | `"core"` | Core; no `FOS_Core_SM` or reports |
-| Tenant monitoring, historical metrics, and FOS reports | `"admin-monitoring"` | Core + Admin Monitoring |
+| Tenant monitoring, historical metrics, and FOS reports | `"admin-monitoring"` | Core + Capacity Metrics History + Admin Monitoring |
 | Analyze Azure Fabric costs | `"cost-analysis"` | Cost Analysis |
-| Start with the default integrated suite | `"all"` | Core + Admin Monitoring + Cost Analysis |
-| Allocate costs to consumption | `"cost-allocation"` | Core + Admin Monitoring + Cost Analysis + Cost Allocation |
+| Start with the default integrated suite | `"all"` | Core + Capacity Metrics History + Admin Monitoring + Cost Analysis + Cost Allocation |
+| Allocate costs to consumption | `"cost-allocation"` | Core + Capacity Metrics History + Admin Monitoring + Cost Analysis + Cost Allocation |
 
 `None` also selects the enabled default modules; `all` does **not** include every optional module.
 Explicit selections add declared dependencies. See [modular architecture](FOS_Modular_Architecture.md).
 
-**Capacity Utilization is a different path:** select `capacity-utilization` **alone** in **Actions > Deploy FOS from Repo**.
-It is `runner_only`; the common notebook does not import it.
+For **Capacity Utilization RTI**, use `all` in **Actions > Deploy FOS from Repo** or select `capacity-utilization` alone to deploy only Core, Capacity Metrics History, and the RTI items. The deployment notebook does not import the RTI items.
 The dedicated importer does not import schedules or historical data and does not run the updater notebook.
 Review its sources, permissions, and scope before running the updater: it discovers **all accessible capacities**, not just one selected capacity.
 Do not blindly schedule it or treat its deployment as a working event feed.
@@ -98,6 +97,8 @@ See the [Cost Analysis module overview](modules/cost-analysis/README.md).
 
 With Admin Monitoring deployed, run **`Load_FOS_Data_E2E`**:
 
+The parent runs `Load_Core_E2E` first, then `Load_Admin_Monitoring_E2E` and `Load_Capacity_Metrics_E2E` in parallel. For an Admin-only rerun, use `Load_Admin_Monitoring_E2E` after verifying that Core data is current.
+
 | Parameter | First-load choice | Current default / subsequent daily choice |
 |---|---|---|
 | `metric_days_in_scope` | Up to `14`, subject to source availability | `2` |
@@ -108,8 +109,8 @@ With Admin Monitoring deployed, run **`Load_FOS_Data_E2E`**:
 These are bounded source extraction windows, not a promise of unlimited historical recovery.
 Inspect child activities and notebook outputs: the orchestrator contains **Completed** dependencies, so a green parent status alone is not proof every source loaded.
 
-For **Core-only**, run `Load_PBI_Workspaces_E2E`, then `Load_Capacities_E2E`, then `Load_Items_E2E` manually for the initial collection.
-Do not separately start these pipelines when the Admin Monitoring orchestrator is already invoking them.
+For **Core-only**, run `Core` → `Load_Core_E2E`. It refreshes the workspace, capacity, and active item inventories.
+Do not run it alongside `Load_FOS_Data_E2E`, which already invokes the Core loaders.
 
 ### B. Load costs
 

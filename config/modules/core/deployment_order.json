@@ -42,5 +42,9 @@
     {
         "name": "Load_Items_E2E.DataPipeline",
         "fos_id": "a8a353b4-22a8-324d-b048-c1853c20827f"
+    },
+    {
+        "name": "Load_Core_E2E.DataPipeline",
+        "fos_id": "462c5b8c-1b7a-373d-bc5a-d72cc0d6724f"
     }
 ]

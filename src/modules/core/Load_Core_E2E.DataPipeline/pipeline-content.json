@@ -1,0 +1,75 @@
+{
+    "properties": {
+        "activities": [
+            {
+                "name": "Load Workspaces",
+                "type": "ExecutePipeline",
+                "dependsOn": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "7fecf25b-c39b-3f04-afa5-fe7d74c0cef6",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load Capacities",
+                "type": "ExecutePipeline",
+                "dependsOn": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "422dcdf4-04ad-301f-8da7-469ad36e8c74",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load Active Items",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load Workspaces",
+                        "dependencyConditions": ["Succeeded"]
+                    },
+                    {
+                        "activity": "Load Capacities",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "a8a353b4-22a8-324d-b048-c1853c20827f",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            }
+        ],
+        "parameters": {
+            "display_data": {
+                "type": "bool",
+                "defaultValue": false
+            }
+        }
+    }
+}

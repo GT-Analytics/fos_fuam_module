@@ -4,7 +4,9 @@ display_name: Fabric Admin Monitoring
 version: 2026.5.1
 dependencies:
   - core
+  - capacity-utilization-history
 
 shared_resources:
   uses:
     - FOS_Lakehouse.Lakehouse
+    - Load_Capacity_Metrics_E2E.DataPipeline

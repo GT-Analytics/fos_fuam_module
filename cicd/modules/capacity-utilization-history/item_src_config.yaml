@@ -1,0 +1,9 @@
+workspace: 'FOS#fos_20261217'
+
+items:
+  - FOS_Lakehouse.Lakehouse
+  - FOS_Capacity_Utilization_Config.VariableLibrary
+  - 01_Transfer_CapacityMetricData_Timepoints_Unit.Notebook
+  - 02_Transfer_CapacityMetricData_ItemKind_Unit.Notebook
+  - 03_Transfer_CapacityMetricData_ItemOperation_Unit.Notebook
+  - Load_Capacity_Metrics_E2E.DataPipeline

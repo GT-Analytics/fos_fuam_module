@@ -8,18 +8,20 @@ modules:
   - id: core
     enabled: true
     order: 5
+  # Lakehouse-based Capacity Metrics are composed by the deployment notebook.
+  - id: capacity-utilization-history
+    enabled: true
+    order: 8
   - id: admin-monitoring
     enabled: true
     order: 10
   - id: cost-analysis
     enabled: true
     order: 20
-  # Optional module: not part of the default release. It is deployed when it is selected explicitly
-  # (its dependencies are added automatically) or when `enabled` is set to true.
   - id: cost-allocation
-    enabled: false
+    enabled: true
     order: 30
-  # Opt-in: its raw Real-Time Intelligence definitions are imported from GitHub Actions.
+  # The workflow imports these Real-Time Intelligence definitions in a separate step.
   - id: capacity-utilization
     enabled: false
     runner_only: true

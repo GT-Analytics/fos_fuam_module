@@ -19,6 +19,7 @@ from cicd.release.compose_release import compose_release
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE_ID = "cost-allocation"
+HISTORY_MODULE_ID = "capacity-utilization-history"
 SRC = REPO_ROOT / "src" / "modules" / MODULE_ID
 CONFIG = REPO_ROOT / "config" / "modules" / MODULE_ID
 MODEL = SRC / "Cost_Allocation_SM.SemanticModel" / "definition"
@@ -156,13 +157,12 @@ class CostAllocationModuleTests(unittest.TestCase):
                 with self.subTest(path=path.relative_to(SRC).as_posix()):
                     json.loads(path.read_text(encoding="utf-8"))
 
-    def test_the_module_is_optional_and_depends_on_the_two_modules_it_reads(self):
+    def test_the_module_declares_each_source_module_before_it(self):
         release = yaml.safe_load((REPO_ROOT / "config" / "release.yaml").read_text(encoding="utf-8"))
         modules = {m["id"]: m for m in release["modules"]}
-        self.assertIs(modules[MODULE_ID]["enabled"], False)
         manifest = yaml.safe_load((CONFIG / "module.yaml").read_text(encoding="utf-8"))
         self.assertEqual(manifest["id"], MODULE_ID)
-        self.assertEqual(sorted(manifest["dependencies"]), ["admin-monitoring", "cost-analysis"])
+        self.assertEqual(sorted(manifest["dependencies"]), ["admin-monitoring", HISTORY_MODULE_ID, "cost-analysis"])
         for dependency in manifest["dependencies"]:
             self.assertLess(modules[dependency]["order"], modules[MODULE_ID]["order"])
         version = json.loads((REPO_ROOT / "data" / "modules" / MODULE_ID / "current_cost_allocation_version.json").read_text(encoding="utf-8"))
@@ -171,15 +171,21 @@ class CostAllocationModuleTests(unittest.TestCase):
             f'{version["major_version"]}.{version["minor_version"]}.{version["build_version"]}', manifest["version"]
         )
 
-    def test_the_default_release_excludes_the_module_and_a_selection_adds_its_dependencies(self):
+    def test_explicit_module_selection_adds_its_dependencies(self):
         with tempfile.TemporaryDirectory() as folder:
-            default = compose_release(REPO_ROOT, Path(folder) / "default")
-            self.assertNotIn(MODULE_ID, default["modules"])
-            self.assertFalse((Path(folder) / "default" / "src" / "Load_Cost_Allocation.Notebook").exists())
+            output_without_allocation = Path(folder) / "history"
+            history = compose_release(REPO_ROOT, output_without_allocation, selected_modules=[HISTORY_MODULE_ID])
+            self.assertNotIn(MODULE_ID, history["modules"])
+            self.assertFalse((output_without_allocation / "src" / "Load_Cost_Allocation.Notebook").exists())
 
             selected = compose_release(REPO_ROOT, Path(folder) / "selected", selected_modules=[MODULE_ID])
-            self.assertEqual(selected["modules"], ["core", "admin-monitoring", "cost-analysis", MODULE_ID])
+            self.assertEqual(
+                set(selected["modules"]),
+                {"core", HISTORY_MODULE_ID, "admin-monitoring", "cost-analysis", MODULE_ID},
+            )
+            self.assertLess(selected["modules"].index(HISTORY_MODULE_ID), selected["modules"].index(MODULE_ID))
             output = Path(folder) / "selected"
+            self.assertTrue((output / "src" / "Load_Capacity_Metrics_E2E.DataPipeline").is_dir())
             for item in ("Init_Cost_Allocation_Lakehouse_Tables.Notebook", "Load_Cost_Allocation.Notebook",
                          "Load_Cost_Allocation_E2E.DataPipeline", "Cost_Allocation_SM.SemanticModel",
                          "Cost_Allocation_Report.Report"):

@@ -41,5 +41,5 @@ jobs:
       - name: Validate release composition
         run: python cicd/release/compose_release.py --output "${RUNNER_TEMP}/fos-release"
 
-      - name: Validate release composition with the optional Cost Allocation module
+      - name: Validate independent Cost Allocation deployment
         run: python cicd/release/compose_release.py --module cost-allocation --output "${RUNNER_TEMP}/fos-release-cost-allocation"

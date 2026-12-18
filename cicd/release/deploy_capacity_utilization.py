@@ -12,6 +12,7 @@ from cicd.export_folder import completed_body, fabric_api, list_records, unique_
 
 
 MODULE = "capacity-utilization"
+MODULE_FOLDER = "Capacity Utilization"
 TYPES = ("Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard")
 CAPACITY_TYPES = {"FabricCapacityOverviewEvents", "FabricCapacityOperationEvents"}
 REQUIRED_PARTS = {
@@ -124,15 +125,36 @@ def matching_item(records, kind, names):
     return found[0] if found else None
 
 
-def import_item(workspace, item, parts, records):
+def ensure_module_folder(workspace):
+    endpoint = f"{workspace}/folders"
+    matches = [
+        folder for folder in list_records(endpoint)
+        if folder["displayName"] == MODULE_FOLDER and not folder.get("parentFolderId")
+    ]
+    if matches:
+        return str(uuid.UUID(unique_named(matches, MODULE_FOLDER, "root folder")["id"]))
+    return submit(endpoint, {"displayName": MODULE_FOLDER}, create=True)
+
+
+def move_item(workspace, item, folder_id):
+    if item.get("folderId") != folder_id:
+        submit(f"{workspace}/items/{item['id']}/move", {"targetFolderId": folder_id})
+
+
+def import_item(workspace, item, parts, records, folder_id):
     kind, name = item["type"], item["displayName"]
     existing = matching_item(records, kind, {name})
     payload = {"definition": definition(parts, kind)}
     if existing:
         item_id = existing["id"]
         submit(f"{workspace}/items/{item_id}/updateDefinition", payload)
+        move_item(workspace, existing, folder_id)
         return item_id
-    return submit(f"{workspace}/items", {**payload, "type": kind, "displayName": name}, create=True)
+    return submit(
+        f"{workspace}/items",
+        {**payload, "type": kind, "displayName": name, "folderId": folder_id},
+        create=True,
+    )
 
 
 def prepare_payload(root):
@@ -171,7 +193,7 @@ def deploy(root, workspace_name):
         raise ValueError(f"Target workspace {workspace_name!r} is not assigned to a Fabric capacity.")
     capacity_id = str(uuid.UUID(workspace_record["capacityId"]))
     workspace = f"workspaces/{workspace_id}"
-    records = list_records(f"{workspace}/items")
+    records = list_records(f"{workspace}/items", {"recursive": "true"})
     db_item, db_parts = items["KQLDatabase"]
     db_name = re.sub(r"[^A-Za-z0-9._-]", "_", db_item["displayName"])
     existing_db = matching_item(
@@ -186,7 +208,9 @@ def deploy(root, workspace_name):
         matching_item(records, kind, {items[kind][0]["displayName"]})
 
     print(f"Importing Capacity Utilization into {workspace_name}", flush=True)
-    house_id = import_item(workspace, house, house_parts, records)
+    folder_id = ensure_module_folder(workspace)
+    # Fabric places the KQL database with its parent Eventhouse.
+    house_id = import_item(workspace, house, house_parts, records, folder_id)
     properties = json.loads(db_parts["DatabaseProperties.json"])
     properties["parentEventhouseItemId"] = house_id
     write_json(db_parts, "DatabaseProperties.json", properties)
@@ -209,18 +233,18 @@ def deploy(root, workspace_name):
         submit(f"{endpoint}/updateDefinition", {"definition": definition(db_parts, "KQLDatabase")})
 
     bind_eventstream(items["Eventstream"][1], workspace_id, db_id, capacity_id)
-    import_item(workspace, *items["Eventstream"], records)
-    notebook_id = import_item(workspace, *items["Notebook"], records)
+    import_item(workspace, *items["Eventstream"], records, folder_id)
+    notebook_id = import_item(workspace, *items["Notebook"], records, folder_id)
     pipeline["properties"]["activities"][0]["typeProperties"].update(workspaceId=workspace_id, notebookId=notebook_id)
     write_json(items["DataPipeline"][1], "pipeline-content.json", pipeline)
-    import_item(workspace, *items["DataPipeline"], records)
+    import_item(workspace, *items["DataPipeline"], records, folder_id)
     dashboard["dataSources"] = [{
         "kind": "manual-kusto", "id": dashboard_source["id"], "name": dashboard_source["name"],
         "scopeId": "kusto", "clusterUri": query_uri, "database": database["displayName"],
     }]
     write_json(items["KQLDashboard"][1], "RealTimeDashboard.json", dashboard)
-    import_item(workspace, *items["KQLDashboard"], records)
-    print("Imported six items. No pipeline schedules were imported or changed.", flush=True)
+    import_item(workspace, *items["KQLDashboard"], records, folder_id)
+    print(f"Imported six items into {MODULE_FOLDER}. No pipeline schedules were imported or changed.", flush=True)
 
 
 if __name__ == "__main__":

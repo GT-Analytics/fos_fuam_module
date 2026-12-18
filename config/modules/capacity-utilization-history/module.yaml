@@ -1,0 +1,12 @@
+schema_version: 1
+id: capacity-utilization-history
+display_name: Capacity Utilization - Capacity Metrics History
+version: 0.1.0
+dependencies:
+  - core
+
+shared_resources:
+  provides:
+    - Load_Capacity_Metrics_E2E.DataPipeline
+  uses:
+    - FOS_Lakehouse.Lakehouse

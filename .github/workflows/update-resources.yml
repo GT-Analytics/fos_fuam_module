@@ -13,6 +13,7 @@ on:
           - cost-analysis
           - cost-allocation
           - capacity-utilization
+          - capacity-utilization-history
         default: admin-monitoring
       publish_definitions:
         description: 'Capacity Utilization only: commit raw definitions after reviewing them for secrets'

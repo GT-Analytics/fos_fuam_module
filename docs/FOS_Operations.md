@@ -27,13 +27,13 @@ Default deployment includes `core`, `admin-monitoring` and `cost-analysis`. Opti
 
 | Deployment/module | Recommended daily action | Gate before accepting the result or starting a consumer |
 |---|---|---|
-| Core only | Run `Load_PBI_Workspaces_E2E`, `Load_Capacities_E2E` and `Load_Items_E2E`; complete workspace/capacity inventory before accepting item inventory. | Inspect each pipeline's child activities and notebook output; validate expected inventory scope and counts. Core has no central orchestrator and no `FOS_Core_Report`. |
-| Admin Monitoring | Schedule `Load_FOS_Data_E2E`. It calls the Core loaders; avoid a competing Core schedule against the same tables. | Check relevant child loads, especially capacity metrics and activities, and source-date coverage. Some dependencies use `Completed`, not `Succeeded`; a green top-level run is insufficient evidence of complete collection. |
+| Core only | Run `Load_Core_E2E` in the `Core` folder. In admin mode the workspace and capacity loads run in parallel before the active item load; in workspace mode the item loader refreshes workspaces itself after the capacity load. | Inspect child activities and notebook output; validate expected inventory scope and counts. Core has no `FOS_Core_Report`. |
+| Admin Monitoring | Schedule `Load_FOS_Data_E2E` only. It runs Core once, then starts the standalone Admin Monitoring and historical Capacity Metrics pipelines in parallel. Do not schedule those child pipelines against the same tables. | Check Core and both child loads, especially activities and capacity metrics, and confirm source-date coverage. `Completed` dependencies can allow collection to continue after a child failure; a green top-level run is not proof of a complete load. |
 | Cost Analysis | Run `Load Cost_Analysis E2E` after the Azure FOCUS export is available. Recommended daily window: `FromMonth=-1`, `ToMonth=0`. | Confirm export delivery, readable `Files/focuscost`, successful child notebooks and expected dates/scopes in `cost.focus_fabric`. It can run independently of monitoring, but must finish before allocation. |
-| Cost Allocation, if selected | Run `Load_Cost_Allocation_E2E` after both monitoring and cost gates pass. | No overlapping allocation writers or upstream loads. Review run log, ERROR and WARN checks, mappings and reconciliation; then explicitly refresh `Cost_Allocation_SM` before publishing. |
-| Capacity Utilization, if selected | Use a separate RTI operating procedure; do not treat it as another historical daily load. | Verify intended Eventstream routing and incoming Eventhouse/dashboard data. The dedicated deployment imports no history or schedules and does not run the updater. |
+| Cost Allocation | Run `Load_Cost_Allocation_E2E` after both historical capacity metrics and cost gates pass. | No overlapping allocation writers or upstream loads. Review run log, ERROR and WARN checks, mappings and reconciliation; then explicitly refresh `Cost_Allocation_SM` before publishing. |
+| Capacity Utilization | When Admin Monitoring is deployed, its orchestrator already invokes the historical loader. Operate the RTI event path separately. | Verify intended Eventstream routing and incoming Eventhouse/dashboard data. The RTI importer does not run the updater. |
 
-For Capacity Utilization, select `capacity-utilization` alone in the dedicated workflow path. Its updater discovers all accessible capacities: review scope, permissions and intended changes before running it. Do **not** schedule it casually as a daily health check.
+The RTI updater discovers all accessible capacities: review scope, permissions and intended changes before running it. Do **not** schedule it as a daily health check.
 
 ### Configuration checks before scheduling
 

@@ -1,0 +1,355 @@
+{
+    "properties": {
+        "activities": [
+            {
+                "name": "Load_Activities",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_Inventory",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "253b3d0c-0917-37f1-b9e6-532ad66cfcbc",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "fromDateDayAgo": {
+                            "value": "@pipeline().parameters.activity_days_in_scope",
+                            "type": "Expression"
+                        },
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load_Capacity_Refreshables",
+                "type": "ExecutePipeline",
+                "dependsOn": [],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "4cfc1003-5133-3700-9fb5-fb4f154f43e1",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load_Inventory",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_Capacity_Refreshables",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "8f598b08-f2fa-32fe-be1c-6cf8ea9d2bab",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load_Tenant_Settings",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_Activities",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "03ad15fb-6c7f-313f-a981-0f2a6333a434",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load_Delegated_Tenant_Settings_Overrides",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_Tenant_Settings",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "cf76b625-e2bb-35ab-b9ea-9f705e23aaba",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Generate_Calendar_Table",
+                "type": "TridentNotebook",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "8e8775c0-f6ed-34c4-b052-5ba5d441d378",
+                    "workspaceId": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38",
+                    "sessionTag": "fos"
+                }
+            },
+            {
+                "name": "Load_Git_Connections_E2E",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_Delegated_Tenant_Settings_Overrides",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "365c7c49-5758-3352-894d-b934c291c7de",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Check_FOS_Version",
+                "type": "TridentNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "Generate_Calendar_Table",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "1242858b-ec12-3853-895a-ba3563222893",
+                    "workspaceId": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38",
+                    "sessionTag": "fos"
+                }
+            },
+            {
+                "name": "If has domains",
+                "type": "IfCondition",
+                "dependsOn": [
+                    {
+                        "activity": "Load_Git_Connections_E2E",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "expression": {
+                        "value": "@if(pipeline().libraryVariables.FOS_Admin_Monitoring_Config_has_tenant_domains, 1, 0)",
+                        "type": "Expression"
+                    },
+                    "ifFalseActivities": [],
+                    "ifTrueActivities": [
+                        {
+                            "name": "Load_Domains",
+                            "type": "ExecutePipeline",
+                            "dependsOn": [],
+                            "policy": {
+                                "secureInput": false
+                            },
+                            "typeProperties": {
+                                "pipeline": {
+                                    "referenceName": "95c94a83-3023-3a7b-8399-a6db0af87c1f",
+                                    "type": "PipelineReference"
+                                },
+                                "waitOnCompletion": true,
+                                "parameters": {
+                                    "display_data": {
+                                        "value": "@pipeline().parameters.display_data",
+                                        "type": "Expression"
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "Load_WidelyShared_OrganizationLinks",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "If has domains",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "c10baa4c-98b6-313b-9557-f2eea310fa8b",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load_WidelyShared_PublishedToWeb",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_WidelyShared_OrganizationLinks",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "87274c81-d249-39e9-9407-40ec21598166",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load_Tag_E2E",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load_WidelyShared_PublishedToWeb",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "3e362a9e-651f-305a-93f2-45ef6f7a4aee",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "value": "@pipeline().parameters.display_data",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            }
+        ],
+        "parameters": {
+            "activity_days_in_scope": {
+                "type": "int",
+                "defaultValue": 2
+            },
+            "display_data": {
+                "type": "bool",
+                "defaultValue": false
+            }
+        },
+        "libraryVariables": {
+            "FOS_Admin_Monitoring_Config_has_tenant_domains": {
+                "type": "Bool",
+                "variableName": "has_tenant_domains",
+                "libraryName": "FOS_Admin_Monitoring_Config"
+            }
+        }
+    }
+}

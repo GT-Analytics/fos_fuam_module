@@ -115,6 +115,34 @@ class CoreModeDeploymentTests(unittest.TestCase):
         self.assertEqual(optional["typeProperties"]["ifFalseActivities"], [])
         self.assertEqual(optional["typeProperties"]["ifTrueActivities"][0]["type"], "Copy")
 
+    def test_core_orchestrator_loads_items_only_after_prerequisites(self):
+        for mode, prerequisites in (
+            ("admin", {"Load Workspaces", "Load Capacities"}),
+            ("workspace", {"Load Capacities"}),
+        ):
+            with self.subTest(mode=mode):
+                self.compose(mode)
+                config = yaml.safe_load(
+                    (self.output / "config" / "deployment_config.yaml").read_text(encoding="utf-8")
+                )
+                core_folder = next(folder for folder in config["folders"] if folder["name"] == "Core")
+                self.assertIn("Load_Core_E2E.DataPipeline", core_folder["items"])
+                order = json.loads((self.output / "config" / "deployment_order.json").read_text(encoding="utf-8"))
+                ids = {entry["fos_id"]: index for index, entry in enumerate(order)}
+                parent = next(index for index, entry in enumerate(order) if entry["name"] == "Load_Core_E2E.DataPipeline")
+                roots = {activity["name"]: activity for activity in self.pipeline("Load_Core_E2E")["activities"]}
+                self.assertEqual(set(roots), prerequisites | {"Load Active Items"})
+                item_load = roots["Load Active Items"]
+                self.assertCountEqual(
+                    item_load["dependsOn"],
+                    [{"activity": name, "dependencyConditions": ["Succeeded"]} for name in prerequisites],
+                )
+                for activity in roots.values():
+                    props = activity["typeProperties"]
+                    self.assertTrue(props["waitOnCompletion"])
+                    self.assertLess(ids[props["pipeline"]["referenceName"]], parent)
+                    self.assertEqual(props["parameters"]["display_data"]["value"], "@pipeline().parameters.display_data")
+
     def test_admin_mode_preserves_all_exported_pipelines(self):
         self.compose("admin", "admin-monitoring")
         for source in (ROOT / "src" / "modules" / "core").glob("*.DataPipeline/pipeline-content.json"):
@@ -177,6 +205,17 @@ class CoreModeDeploymentTests(unittest.TestCase):
         fs.cp.return_value = True
         exec(cell, namespace)
         self.assertEqual(fs.cp.call_args.args[1], "target/config/fos_core_workspace.py")
+
+    def test_airgapped_capacity_utilization_selection_composes_history(self):
+        release_dir = ROOT / "cicd" / "release"
+        with (
+            patch.object(sys, "path", [str(release_dir), *sys.path]),
+            patch.dict(os.environ, {"FOS_MODULE_IDS": "capacity-utilization"}),
+        ):
+            settings = runpy.run_path(str(release_dir / "deploy_fos.py"))
+        with tempfile.TemporaryDirectory() as output:
+            summary = compose_release(ROOT, output, settings["selected_modules"])
+        self.assertEqual(summary["modules"], ["core", "capacity-utilization-history"])
 
     def test_airgapped_job_passes_mode_with_and_without_git_context(self):
         tree = ast.parse((ROOT / "cicd" / "release" / "deploy_fos.py").read_text(encoding="utf-8"))

@@ -66,6 +66,9 @@ selected_modules = (
     or os.environ.get("FOS_MODULE_ID")
     or None
 )
+# The workflow imports RTI separately; the notebook stage gets the Lakehouse payload.
+if selected_modules == "capacity-utilization":
+    selected_modules = "capacity-utilization-history"
 core_api_mode = os.environ.get("FOS_CORE_API_MODE", "admin")
 
 # ---------------------------------------------------------------------------

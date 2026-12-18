@@ -3,7 +3,7 @@
     "metadata": {
         "type": "DataPipeline",
         "displayName": "Load_Cost_Allocation_E2E",
-        "description": "Allocates the Azure cost of the Fabric capacities to workspaces and items. Run it after the Admin Monitoring and Cost Analysis loads."
+        "description": "Allocates the Azure cost of the Fabric capacities to workspaces and items. Run it after the Capacity Metrics History, Admin Monitoring and Cost Analysis loads."
     },
     "config": {
         "version": "2.0",

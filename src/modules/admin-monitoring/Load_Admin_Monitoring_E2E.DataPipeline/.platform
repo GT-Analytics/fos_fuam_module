@@ -1,0 +1,12 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+    "metadata": {
+        "type": "DataPipeline",
+        "displayName": "Load_Admin_Monitoring_E2E",
+        "description": "Refresh Admin Monitoring data, generate the calendar table, and check the FOS version."
+    },
+    "config": {
+        "version": "2.0",
+        "logicalId": "d713c1a0-189e-399b-942a-c2cacfb2fec4"
+    }
+}

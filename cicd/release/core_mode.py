@@ -263,3 +263,13 @@ def configure_core_mode(output_root, config, order, mode):
         "updated_empty_scope": {"type": "Boolean", "defaultValue": True},
         "page_failed": {"type": "Boolean", "defaultValue": False},
     })
+
+    # In workspace mode Load_Items_E2E already refreshes workspaces before paging items.
+    core_path = src / "Load_Core_E2E.DataPipeline" / "pipeline-content.json"
+    core = json.loads(core_path.read_text(encoding="utf-8"))
+    core_activities = core["properties"]["activities"]
+    core_activities[:] = [activity for activity in core_activities if activity["name"] != "Load Workspaces"]
+    next(activity for activity in core_activities if activity["name"] == "Load Active Items")["dependsOn"] = [
+        dependency("Load Capacities")
+    ]
+    core_path.write_text(json.dumps(core, indent=4), encoding="utf-8")

@@ -29,6 +29,8 @@ post_deployment:
 
 folders:
   - name: Core
+    items:
+      - Load_Core_E2E.DataPipeline
     folders:
       - name: Deployment
         items:

@@ -17,7 +17,7 @@ ADMIN_LAKEHOUSE_TABLE_PATTERN = re.compile(
 
 
 class SchemaEnabledLakehouseTests(unittest.TestCase):
-    def test_admin_module_declares_required_schemas(self):
+    def test_admin_and_capacity_history_declare_required_schemas(self):
         config = yaml.safe_load(
             (
                 REPO_ROOT
@@ -31,9 +31,18 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                     "adm",
                     "staging",
                     "config",
-                    "capacity_metrics",
                 ],
             },
+        )
+        history_config = yaml.safe_load(
+            (
+                REPO_ROOT
+                / "config/modules/capacity-utilization-history/deployment_config.yaml"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            history_config["lakehouse_schemas"],
+            {"FOS_Lakehouse.Lakehouse": ["capacity_metrics"]},
         )
 
     def test_deployment_creates_schema_enabled_lakehouses_without_spark(self):
