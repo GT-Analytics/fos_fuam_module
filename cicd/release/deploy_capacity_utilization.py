@@ -160,8 +160,15 @@ def prepare_payload(inventory, order, read_parts):
     bind_eventstream(dict(items["Eventstream"][1]), "", db_item["id"], "")
     dashboard = json.loads(items["KQLDashboard"][1]["RealTimeDashboard.json"])
     dashboard_source, = dashboard["dataSources"]
-    if dashboard_source["database"] != db_item["id"]:
+    item_reference = dashboard_source["database"] == db_item["id"]
+    named_reference = dashboard_source.get("kind") == "manual-kusto" and dashboard_source["database"] in {
+        db_item["displayName"], re.sub(r"[^A-Za-z0-9._-]", "_", db_item["displayName"]),
+    }
+    if not item_reference and not named_reference:
         raise ValueError("Dashboard does not reference the exported Capacity Utilization database.")
+    database_ids = {db_item["id"]}
+    if item_reference and dashboard_source.get("databaseArtifactId"):
+        database_ids.add(dashboard_source["databaseArtifactId"])
     queryset_bytes = db_parts.pop("EmbeddedRealTimeQueryset.json", None)
     queryset = None
     if queryset_bytes:
@@ -170,7 +177,7 @@ def prepare_payload(inventory, order, read_parts):
         used_sources = {tab["dataSourceId"] for tab in query["tabs"]}
         query["dataSources"] = [s for s in query["dataSources"] if s["id"] in used_sources]
         if used_sources != {s["id"] for s in query["dataSources"]} or any(
-            s["databaseItemId"] not in {db_item["id"], dashboard_source["databaseArtifactId"]}
+            s["databaseItemId"] not in database_ids
             for s in query["dataSources"]
         ):
             raise ValueError("The embedded KQL query set uses an external database; review its data sources.")

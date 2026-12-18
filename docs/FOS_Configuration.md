@@ -57,7 +57,7 @@ and [runner deployment script](../cicd/release/deploy_fos.py).
 | `FOS_MODULE_IDS` | Composer/runner selection; empty means enabled modules. Runner also accepts legacy `FOS_MODULE_ID` as fallback. |
 | `core_api_mode` / `FOS_CORE_API_MODE` | Workflow input becomes environment setting; default `admin`. Composer validates the two supported modes. |
 | Reusable workflow `ref` | Checkout branch, tag, or commit SHA; defaults to the triggering ref. Distinct from notebook URL rewriting. |
-| `cicd/release/repo_config.yaml` | Target `workspace`, `capacity`, `admin_group`; runner staging Lakehouse key `deploy_lakehouse` defaults to `LH_Temp`. Review target values, not exported development settings. |
+| `cicd/release/repo_config.yaml` | Central `workspace` for deployment and all module item/table exports; `capacity`, `admin_group`; runner staging Lakehouse key `deploy_lakehouse` defaults to `LH_Temp`. Configure the workspace once here, not in module source configs. |
 
 The runner composes selected modules before staging and passes the mode to the
 deployment notebook. The notebook's direct-selection helper sets or clears
@@ -177,11 +177,27 @@ dashboard and pipeline references. It imports six items; schedules are not impor
 or changed. Review existing matching items before importing: definitions can be updated.
 New and existing Utilization items are placed in the **Capacity Utilization** folder.
 The KQL database moves with its parent Eventhouse rather than being moved separately.
+Export validation accepts both the original ID-based dashboard binding and the
+named `manual-kusto` binding written by deployment, so deployed items can be
+exported again. The database reference must still match the selected database;
+unrelated dashboard and saved-query database references are rejected.
 
 The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/)
 subsequently discovers capacities using its execution identity and updates the
 Eventstream. Review that identity and capacity-admin scope before running/scheduling;
 the imported initial capacity binding is not a permanent manual capacity allowlist.
+The updater connects both overview and operation sources by their actual source
+names, refreshing names from the current capacity name/SKU while preserving source
+IDs. Export/import failures stop the notebook rather than being suppressed. After
+import, it exports the definition again and verifies the sources and default-stream
+connections; a mismatch fails the run instead of reporting success.
+
+If a capacity is listed but its source does not connect, check the source's runtime
+error, not just the exported definition. Verify the executing identity has the
+Fabric capacity admin role (Azure resource IAM access alone is not that role).
+[Capacity operation events do not support cross-region subscriptions](https://learn.microsoft.com/en-us/fabric/real-time-hub/explore-fabric-capacity-operation-events):
+the Eventstream must be in the same region as the source capacity. The updater
+does not currently filter capacities by region.
 
 ## Capture and update checklist
 

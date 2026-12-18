@@ -1,4 +1,3 @@
-workspace: 'FOS#fos_20261218'
 connections:
   azure_connection: cost_analysis azure management
 

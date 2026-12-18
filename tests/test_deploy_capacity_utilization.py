@@ -6,16 +6,17 @@ import shlex
 import sys
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import UUID
 from zipfile import ZipFile
 
 import yaml
 
 from cicd.release.compose_release import compose_release
-from cicd.release.deploy_capacity_utilization import definition, deploy, read_payload
+from cicd.release.deploy_capacity_utilization import definition, deploy, prepare_payload, read_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +25,197 @@ ROOT = Path(__file__).resolve().parents[1]
 def notebook_sources():
     notebook = json.loads((ROOT / "scripts" / "Deploy_FOS.ipynb").read_text(encoding="utf-8"))
     return ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
+
+
+class CapacityEventstreamUpdateTests(unittest.TestCase):
+    def setUp(self):
+        path = ROOT / "src" / "modules" / "capacity-utilization"
+        notebook = json.loads(
+            (path / "Capacity Events Update Eventstream.Notebook" / "notebook-content.ipynb")
+            .read_text(encoding="utf-8")
+        )
+        cell = next(
+            "".join(cell["source"]) for cell in notebook["cells"]
+            if "def update_capcity_events_eventstream(" in "".join(cell["source"])
+        )
+        self.content = json.loads(
+            (path / "CapacityEvents_Eventstream.Eventstream" / "eventstream.json")
+            .read_text(encoding="utf-8")
+        )
+        self.rows = [
+            {"Id": str(UUID(int=100)), "Display Name": "New Capacity", "Sku": "F4"},
+            {"Id": str(UUID(int=101)), "Display Name": "Other_Capacity", "Sku": "F8"},
+        ]
+        capacities = Mock()
+        capacities.query.return_value = capacities
+        capacities.iterrows.side_effect = lambda: iter(enumerate(self.rows))
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.property_file = Path(temp.name) / "eventstream.json"
+        self.api = Mock()
+        self.target = {
+            "json": json, "uuid": uuid,
+            "os": SimpleNamespace(path=os.path, makedirs=Mock()),
+            "shutil": SimpleNamespace(rmtree=Mock()),
+            "fabric": SimpleNamespace(list_capacities=lambda: capacities),
+            "open": lambda _, *args, **kwargs: open(self.property_file, *args, **kwargs),
+        }
+        exec(compile(cell, "<eventstream updater>", "exec"), self.target)
+        self.target["run_fab_command"] = self.api
+
+    def update(self, content):
+        self.property_file.write_text(json.dumps(content), encoding="utf-8")
+        self.target["update_capcity_events_eventstream"]("Target")
+        return json.loads(self.property_file.read_text(encoding="utf-8"))
+
+    def assert_connections(self, content):
+        expected = [source["name"] for source in content["sources"]]
+        self.assertEqual(len(expected), 2 * len(self.rows))
+        self.assertEqual(len(set(expected)), len(expected))
+        stream = next(s for s in content["streams"] if s["type"] == "DefaultStream")
+        self.assertEqual(stream["inputNodes"], [{"name": name} for name in expected])
+        self.assertEqual(content["destinations"], self.content["destinations"])
+
+    def test_new_sources_connect_both_event_types_and_rerun_preserves_sources(self):
+        updated = self.update(self.content)
+        self.assert_connections(updated)
+        self.assertEqual(
+            [source["name"] for source in updated["sources"]],
+            ["NewCapacity-F4", "NewCapacity-F4-operation",
+             "OtherCapacity-F8", "OtherCapacity-F8-operation"],
+        )
+        self.assertEqual(self.update(updated), updated)
+
+    def test_mixed_existing_and_new_sources_refresh_names_but_keep_ids(self):
+        existing = self.content["sources"][0]
+        self.rows[0]["Id"] = existing["properties"]["capacityId"]
+        updated = self.update(self.content)
+        self.assert_connections(updated)
+        self.assertEqual(updated["sources"][0], {**existing, "name": "NewCapacity-F4"})
+
+    def test_unchanged_remote_definition_is_reported_as_failure(self):
+        def command(command):
+            if command.startswith("export") and self.api.call_count == 3:
+                self.property_file.write_text(json.dumps(self.content), encoding="utf-8")
+
+        self.api.side_effect = command
+        with self.assertRaisesRegex(RuntimeError, "not persisted"):
+            self.update(self.content)
+
+    def test_export_and_import_failures_are_not_suppressed(self):
+        for failing_call in (0, 1):
+            with self.subTest(failing_call=failing_call):
+                def command(*args, silently_continue=False, **kwargs):
+                    if self.api.call_count - 1 == failing_call and not silently_continue:
+                        raise RuntimeError("CLI failed")
+
+                self.api.reset_mock()
+                self.api.side_effect = command
+                with self.assertRaisesRegex(RuntimeError, "CLI failed"):
+                    self.update(self.content)
+                self.assertEqual(self.api.call_count, failing_call + 1)
+
+
+class CapacityUtilizationRoundTripTests(unittest.TestCase):
+    def setUp(self):
+        config = ROOT / "config" / "modules" / "capacity-utilization"
+        self.inventory = json.loads((config / "inventory.json").read_text(encoding="utf-8"))
+        self.order = [
+            entry for entry in json.loads((config / "deployment_order.json").read_text(encoding="utf-8"))
+            if entry["name"] != "FOS.Workspace"
+        ]
+        self.parts = {}
+        for item in self.inventory["items"]:
+            folder = ROOT / "src" / "modules" / "capacity-utilization" / item["definition"]
+            self.parts[item["definition"]] = {
+                path.relative_to(folder).as_posix(): path.read_bytes()
+                for path in folder.rglob("*") if path.is_file()
+            }
+
+    def prepare(self):
+        return prepare_payload(self.inventory, self.order, lambda name: dict(self.parts[name]))
+
+    def test_deploy_then_reexport_accepts_named_dashboard_without_artifact_id(self):
+        exported = {}
+        ids = {kind: str(UUID(int=index)) for index, kind in enumerate(
+            ("Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard"), 10
+        )}
+        workspace_id = str(UUID(int=100))
+        workspace = f"workspaces/{workspace_id}"
+        database_name = "Capacity_Utilization"
+
+        def api(endpoint):
+            if endpoint == workspace:
+                body = {"displayName": "Target", "capacityId": str(UUID(int=101))}
+            else:
+                self.assertEqual(endpoint, f"{workspace}/kqlDatabases/{ids['KQLDatabase']}")
+                body = {"displayName": database_name,
+                        "properties": {"queryServiceUri": "https://target.kusto.fabric.microsoft.com"}}
+            return {"status_code": 200, "text": body}
+
+        def submit(endpoint, body, *, create=False):
+            exported["KQLDatabase"] = {
+                part["path"]: base64.b64decode(part["payload"])
+                for part in body["definition"]["parts"]
+            }
+            return ids["KQLDatabase"] if create else None
+
+        def import_item(workspace, item, parts, records):
+            exported[item["type"]] = dict(parts)
+            return ids[item["type"]]
+
+        with patch("cicd.release.deploy_capacity_utilization.fabric_api", side_effect=api), patch(
+            "cicd.release.deploy_capacity_utilization.list_records", return_value=[]
+        ), patch("cicd.release.deploy_capacity_utilization.submit", side_effect=submit), patch(
+            "cicd.release.deploy_capacity_utilization.import_item", side_effect=import_item
+        ):
+            deploy(workspace_id, self.inventory, self.order, lambda name: dict(self.parts[name]))
+
+        self.parts = {}
+        for item in self.inventory["items"]:
+            old_name = item["definition"]
+            item["id"] = ids[item["type"]]
+            if item["type"] == "KQLDatabase":
+                item["displayName"] = database_name
+            item["definition"] = f"{item['displayName']}.{item['type']}"
+            self.parts[item["definition"]] = exported[item["type"]]
+            for entry in self.order:
+                if entry["name"] == old_name:
+                    entry["name"] = item["definition"]
+        result = self.prepare()
+        self.assertEqual(result[2]["database"], database_name)
+        self.assertNotIn("databaseArtifactId", result[2])
+
+    def test_original_id_based_dashboard_still_validates(self):
+        self.prepare()
+
+    def test_unrelated_named_database_is_rejected(self):
+        item = next(item for item in self.inventory["items"] if item["type"] == "KQLDashboard")
+        parts = self.parts[item["definition"]]
+        dashboard = json.loads(parts["RealTimeDashboard.json"])
+        dashboard["dataSources"][0] = {
+            "kind": "manual-kusto", "database": "UnrelatedDatabase",
+        }
+        parts["RealTimeDashboard.json"] = json.dumps(dashboard).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "Dashboard does not reference"):
+            self.prepare()
+
+    def test_named_dashboard_does_not_allow_external_saved_query_database(self):
+        database = next(item for item in self.inventory["items"] if item["type"] == "KQLDatabase")
+        dashboard_item = next(item for item in self.inventory["items"] if item["type"] == "KQLDashboard")
+        dashboard_parts = self.parts[dashboard_item["definition"]]
+        dashboard = json.loads(dashboard_parts["RealTimeDashboard.json"])
+        dashboard["dataSources"][0] = {
+            "kind": "manual-kusto", "database": database["displayName"],
+        }
+        dashboard_parts["RealTimeDashboard.json"] = json.dumps(dashboard).encode("utf-8")
+        database_parts = self.parts[database["definition"]]
+        queryset = json.loads(database_parts["EmbeddedRealTimeQueryset.json"])
+        for source in queryset["queryset"]["dataSources"]:
+            source["databaseItemId"] = str(UUID(int=999))
+        database_parts["EmbeddedRealTimeQueryset.json"] = json.dumps(queryset).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "embedded KQL query set uses an external database"):
+            self.prepare()
 
 
 class CapacityUtilizationImportTests(unittest.TestCase):

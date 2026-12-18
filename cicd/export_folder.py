@@ -1,4 +1,4 @@
-"""Discover folder-based module items and export them with Fabric CLI."""
+"""Export selected or folder-based raw module definitions with Fabric CLI."""
 
 import json
 import os
@@ -107,6 +107,47 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
         ],
         "items": [],
     }
+    export_definitions(repo_root, module_id, workspace_name, items, parent_by_database, inventory, scope=scope)
+
+
+def export_items(repo_root: Path, module_id: str, workspace_name: str, names) -> None:
+    if not isinstance(names, list) or not names or any(not isinstance(name, str) for name in names):
+        raise FolderExportError("items must be a nonempty list of display-name.type strings.")
+    if len({name.casefold() for name in names}) != len(names):
+        raise FolderExportError("Duplicate entries in items.")
+    for name in names:
+        relative = definition_path(name)
+        if len(relative.parts) != 1 or "." not in name:
+            raise FolderExportError(f"Expected display-name.type in items: {name!r}")
+    workspace_id = unique_named(list_records("workspaces"), workspace_name, "workspace")["id"]
+    workspace = f"workspaces/{uuid.UUID(workspace_id)}"
+    records = {item["id"]: item for item in list_records(f"{workspace}/items")}
+    parent_by_database = {}
+    if any(name.endswith(".KQLDatabase") for name in names):
+        for database in list_records(f"{workspace}/kqlDatabases"):
+            records[database["id"]] = {**records.get(database["id"], {}), **database, "type": "KQLDatabase"}
+            parent_id = database.get("properties", {}).get("parentEventhouseItemId")
+            if parent_id:
+                parent_by_database[database["id"]] = parent_id
+    items = {}
+    for name in names:
+        display_name, kind = name.rsplit(".", 1)
+        item = unique_named([item for item in records.values() if item["type"] == kind], display_name, kind)
+        items[item["id"]] = item
+    order = [
+        {"name": name, "fos_id": str(uuid.uuid3(uuid.NAMESPACE_DNS, "FOS" + name))}
+        for name in ["FOS.Workspace", *names]
+    ]
+    export_definitions(
+        repo_root, module_id, workspace_name, items, parent_by_database,
+        {"workspace": workspace_name, "items": []}, deployment_order=order,
+    )
+
+
+def export_definitions(
+    repo_root, module_id, workspace_name, items, parent_by_database, inventory, *, scope=None, deployment_order=None
+):
+    folder_id = inventory.get("rootFolderId")
     with tempfile.TemporaryDirectory(prefix="fabric-export-", dir=repo_root) as temp:
         staging = Path(temp)
         definitions = staging / "definitions"
@@ -118,10 +159,10 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
                 raise FolderExportError(f"Invalid Fabric item type: {item_type!r}")
             parent_id = parent_by_database.get(item["id"])
             item_folder_id = item.get("folderId")
-            if not item_folder_id and parent_id:
+            if not item_folder_id and parent_id in items:
                 item_folder_id = items[parent_id].get("folderId")
             item_folder_id = item_folder_id or folder_id
-            if item_folder_id not in scope:
+            if scope is not None and item_folder_id not in scope:
                 raise FolderExportError(f"Fabric returned an item outside the requested folder: {item['displayName']!r}")
             display_name = item["displayName"]
             relative = definition_path(f"{display_name}.{item_type}")
@@ -140,15 +181,19 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
                 "id": item_id,
                 "displayName": item["displayName"],
                 "type": item_type,
-                "folderId": item_folder_id,
                 "definition": relative.as_posix(),
             }
+            if item_folder_id:
+                entry["folderId"] = item_folder_id
             if parent_id:
                 entry["parentEventhouseItemId"] = parent_id
             inventory["items"].append(entry)
 
         payload = staging / "inventory.json"
         payload.write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if deployment_order is not None:
+            order_file = staging / "deployment_order.json"
+            order_file.write_text(json.dumps(deployment_order, indent=2) + "\n", encoding="utf-8")
         source = repo_root / "src" / "modules" / module_id
         catalog = repo_root / "config" / "modules" / module_id / "inventory.json"
         source.parent.mkdir(parents=True, exist_ok=True)
@@ -156,4 +201,6 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
             source.replace(staging / "previous-definitions")
         definitions.replace(source)
         payload.replace(catalog)
-    print(f"Exported {len(items)} item definitions from {workspace_name}/{folder_name}.")
+        if deployment_order is not None:
+            order_file.replace(catalog.with_name("deployment_order.json"))
+    print(f"Exported {len(items)} item definitions from {workspace_name}.")

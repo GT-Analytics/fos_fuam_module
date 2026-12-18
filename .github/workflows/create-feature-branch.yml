@@ -93,10 +93,6 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install release configuration dependency
-        if: inputs.module_id != 'all'
-        run: python -m pip install pyyaml
-
       - name: Update workspace configuration
         run: |
           $newWorkspaceName = $env:FOS_FEATURE_WORKSPACE
@@ -104,50 +100,9 @@ jobs:
           
           Write-Host "Updating workspace configuration for '$newWorkspaceName'"
           
-          $moduleSelection = $env:MODULE_SELECTION
-          if ($moduleSelection -eq 'all') {
-            $moduleIds = @(Get-ChildItem "cicd/modules" -Directory | Select-Object -ExpandProperty Name)
-          } else {
-            $moduleIds = @'
-          import sys
-          from pathlib import Path
-          from cicd.release.compose_release import _load_yaml, _select_modules
-
-          root = Path.cwd()
-          modules = _load_yaml(root / "config" / "release.yaml")["modules"]
-          for module in _select_modules(root, modules, [sys.argv[1]]):
-              print(module["id"])
-          '@ | python - $moduleSelection
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
           if (-not (Test-Path $repoConfigFile)) {
             Write-Error "Config file not found: $repoConfigFile"
             exit 1
-          }
-
-          foreach ($moduleId in $moduleIds) {
-            $itemConfigFile = "cicd/modules/$moduleId/item_src_config.yaml"
-            if (-not (Test-Path $itemConfigFile)) {
-              Write-Error "Config file not found: $itemConfigFile"
-              exit 1
-            }
-            Write-Host "Updating $itemConfigFile..."
-            $itemContent = Get-Content $itemConfigFile -Raw -Encoding UTF8
-            if ($itemContent -match '(?m)^source_folder:') {
-              Write-Host "Keeping the fixed export workspace for module: $moduleId"
-              continue
-            }
-            $itemPattern = "(?m)^workspace:\s*.*$"
-            $itemReplacement = "workspace: '$newWorkspaceName'"
-            $updatedItemContent = $itemContent -replace $itemPattern, $itemReplacement
-            $updatedItemContent | Set-Content $itemConfigFile -Encoding UTF8 -NoNewline
-            $writtenItemContent = Get-Content $itemConfigFile -Raw -Encoding UTF8
-            if ($writtenItemContent -notmatch "(?m)^workspace:\s*['""']?$newWorkspaceName['""']?\s*$") {
-              Write-Error "Failed to update workspace name in $itemConfigFile"
-              exit 1
-            }
-            Write-Host "Updated workspace for module: $moduleId"
           }
 
           # Update repo_config.yaml

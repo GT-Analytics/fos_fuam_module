@@ -14,6 +14,7 @@ import yaml
 
 from cicd.release.fabric_api import FabricAPIError, list_records
 from cicd.release.table_definitions import load_catalog
+from cicd.source_config import load_source_workspace
 
 
 class TableExportError(ValueError):
@@ -316,8 +317,6 @@ def export_table_definitions(root, module_id, *, api=None):
     validate_module_id(module_id)
     root = Path(root)
     source = root / "cicd" / "modules" / module_id
-    with (source / "item_src_config.yaml").open(encoding="utf-8") as handle:
-        item_config = yaml.safe_load(handle)
     with (source / "table_src_config.yaml").open(encoding="utf-8") as handle:
         config = yaml.safe_load(handle)
     if not isinstance(config, dict) or config.get("lakehouse") != "FOS_Lakehouse":
@@ -329,9 +328,7 @@ def export_table_definitions(root, module_id, *, api=None):
     if len({schema.casefold() for schema in schemas}) != len(schemas):
         raise TableExportError("Duplicate requested schemas.")
     if api is None:
-        if not isinstance(item_config, dict):
-            raise TableExportError("Invalid item source configuration.")
-        workspace = _name(item_config.get("workspace"), "source workspace")
+        workspace = load_source_workspace(root)
         workspace_id = _unique_match(list_records("workspaces"), workspace, "workspace")
         lakehouse_id = _unique_match(
             list_records(f"workspaces/{workspace_id}/items", {"type": "Lakehouse"}),

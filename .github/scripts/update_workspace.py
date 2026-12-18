@@ -2,10 +2,10 @@ import argparse
 import yaml
 from pathlib import Path
 
-def update_workspace_config(feature_name, module_id):
+def update_workspace_config(feature_name):
     """Update the workspace configuration with the new feature branch name."""
     new_workspace_name = f'fos_feature_branch_{feature_name}'
-    config_file = Path('cicd') / 'modules' / module_id / 'item_src_config.yaml'
+    config_file = Path('cicd') / 'release' / 'repo_config.yaml'
     
     print(f'Updating workspace to: {new_workspace_name}')
     
@@ -37,11 +37,10 @@ def update_workspace_config(feature_name, module_id):
         return False
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Update a module development workspace")
+    parser = argparse.ArgumentParser(description="Update the central development workspace")
     parser.add_argument("feature_name")
-    parser.add_argument("--module", required=True)
     args = parser.parse_args()
-    success = update_workspace_config(args.feature_name, args.module)
+    success = update_workspace_config(args.feature_name)
 
     if not success:
         raise SystemExit(1)

@@ -1,30 +1,30 @@
 [
-    {
-        "name": "FOS.Workspace",
-        "fos_id": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38"
-    },
-    {
-        "name": "FOS_Eventhouse.Eventhouse",
-        "fos_id": "ddfde6bf-1377-36c4-8c61-e6c4d2091488"
-    },
-    {
-        "name": "Capacity Utilization.KQLDatabase",
-        "fos_id": "85300fdd-6b21-35e8-9cb1-95ad387f7850"
-    },
-    {
-        "name": "CapacityEvents_Eventstream.Eventstream",
-        "fos_id": "1b5cadfd-9fbb-3488-b327-0d586bb73b0c"
-    },
-    {
-        "name": "Capacity Events Update Eventstream.Notebook",
-        "fos_id": "e7c2afbd-fbdd-310f-91b9-a7c3be1cd18e"
-    },
-    {
-        "name": "Capacity Events Update Eventstream.DataPipeline",
-        "fos_id": "7bed0874-a14b-3193-857c-50820f312eb0"
-    },
-    {
-        "name": "Capacity Monitoring.KQLDashboard",
-        "fos_id": "371416b8-8863-39ed-89bf-200168500522"
-    }
+  {
+    "name": "FOS.Workspace",
+    "fos_id": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38"
+  },
+  {
+    "name": "FOS_Eventhouse.Eventhouse",
+    "fos_id": "ddfde6bf-1377-36c4-8c61-e6c4d2091488"
+  },
+  {
+    "name": "Capacity_Utilization.KQLDatabase",
+    "fos_id": "2d12797e-7517-303e-9b16-006c4ce6f9ca"
+  },
+  {
+    "name": "CapacityEvents_Eventstream.Eventstream",
+    "fos_id": "1b5cadfd-9fbb-3488-b327-0d586bb73b0c"
+  },
+  {
+    "name": "Capacity Events Update Eventstream.Notebook",
+    "fos_id": "e7c2afbd-fbdd-310f-91b9-a7c3be1cd18e"
+  },
+  {
+    "name": "Capacity Events Update Eventstream.DataPipeline",
+    "fos_id": "7bed0874-a14b-3193-857c-50820f312eb0"
+  },
+  {
+    "name": "Capacity Monitoring.KQLDashboard",
+    "fos_id": "371416b8-8863-39ed-89bf-200168500522"
+  }
 ]

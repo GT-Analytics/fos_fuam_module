@@ -29,7 +29,9 @@ class TableDefinitionsExportTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         source = self.root / "cicd" / "modules" / "core"
         source.mkdir(parents=True)
-        (source / "item_src_config.yaml").write_text("workspace: 'FOS#fos_core'\n", encoding="utf-8")
+        central = self.root / "cicd" / "release"
+        central.mkdir()
+        (central / "repo_config.yaml").write_text("workspace: 'FOS#fos_core'\n", encoding="utf-8")
         (source / "table_src_config.yaml").write_text(
             "lakehouse: FOS_Lakehouse\nschemas: [core]\n", encoding="utf-8"
         )
