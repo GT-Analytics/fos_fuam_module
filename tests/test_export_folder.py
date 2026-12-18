@@ -64,9 +64,10 @@ class FolderExportTests(unittest.TestCase):
         self.assertEqual(command[:2], ["fab", "export"])
         self.assertEqual(command[-1], "-f")
         self.assertTrue(command[2].startswith("Example.Workspace/"))
+        self.assertTrue(Path(command[4]).is_dir(), "Fabric CLI requires an existing export directory")
         name = command[2].split("/", 1)[1]
         if self.fail_export and name == "Same name.Eventstream":
-            return SimpleNamespace(returncode=1, stderr="Export failed")
+            return SimpleNamespace(returncode=1, stdout="Export failed", stderr="Sensitivity label warning")
         target = Path(command[4]) / name / "nested" / "definition.bin"
         target.parent.mkdir(parents=True)
         target.write_bytes(b"\x00\xff")
@@ -118,22 +119,35 @@ class FolderExportTests(unittest.TestCase):
 
     def test_notebook_uses_cli_export_and_preserves_ipynb(self):
         content = '{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}'
+        output = self.root / "new output"
 
         def export(command, **kwargs):
             self.assertEqual(command, [
-                "fab", "export", "Example.Workspace/Update.Notebook", "-o", str(self.root), "-f",
+                "fab", "export", "Example.Workspace/Update.Notebook", "-o", str(output), "-f",
             ])
-            target = self.root / "Update.Notebook"
+            self.assertTrue(output.is_dir())
+            target = output / "Update.Notebook"
             target.mkdir()
             (target / "notebook-content.ipynb").write_text(content, encoding="utf-8")
             return SimpleNamespace(returncode=0, stderr="")
 
         with patch("cicd.export_folder.subprocess.run", side_effect=export):
-            export_item(self.root, "Example", "Update.Notebook")
+            export_item(output, "Example", "Update.Notebook")
         self.assertEqual(
-            (self.root / "Update.Notebook" / "notebook-content.ipynb").read_text(encoding="utf-8"),
+            (output / "Update.Notebook" / "notebook-content.ipynb").read_text(encoding="utf-8"),
             content,
         )
+
+    def test_cli_failure_includes_stdout_error_and_stderr_warning(self):
+        response = SimpleNamespace(
+            returncode=1, stdout="[InvalidPath] No such file or directory",
+            stderr="Item definition is exported without its sensitivity label and its data",
+        )
+        with patch("cicd.export_folder.subprocess.run", return_value=response):
+            with self.assertRaises(FolderExportError) as error:
+                export_item(self.root, "Example", "Update.Notebook")
+        self.assertIn(response.stdout, str(error.exception))
+        self.assertIn(response.stderr, str(error.exception))
 
     def test_rejects_empty_or_non_ipynb_notebook_export(self):
         with patch("cicd.export_folder.subprocess.run", return_value=SimpleNamespace(returncode=0)):

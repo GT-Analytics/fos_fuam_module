@@ -61,6 +61,7 @@ def definition_path(name):
 
 
 def export_item(output, workspace_name, item_name):
+    output.mkdir(parents=True, exist_ok=True)
     command = ["fab", "export", f"{workspace_name}.Workspace/{item_name}", "-o", str(output), "-f"]
     result = subprocess.run(
         command, capture_output=True, encoding="utf-8",
@@ -68,7 +69,8 @@ def export_item(output, workspace_name, item_name):
     )
     if result.returncode:
         raise FolderExportError(
-            f"{item_name}: Fabric CLI export exited with {result.returncode}. {result.stderr.strip()}"
+            f"{item_name}: Fabric CLI export exited with {result.returncode}.\n"
+            f"stdout: {result.stdout.strip()}\nstderr: {result.stderr.strip()}"
         )
     target = output / item_name
     if not target.is_dir() or not any(path.is_file() for path in target.rglob("*")):
