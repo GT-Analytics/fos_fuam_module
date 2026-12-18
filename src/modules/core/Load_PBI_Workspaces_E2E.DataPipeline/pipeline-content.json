@@ -77,13 +77,13 @@
                         "type": "RestResource",
                         "typeProperties": {
                             "relativeUrl": {
-                                "value": "@string('groups?$filter=isOnDedicatedCapacity eq true&$top=1')\n",
+                                "value": "@string('admin/groups?$filter=isOnDedicatedCapacity eq true&$top=1')\n",
                                 "type": "Expression"
                             }
                         },
                         "schema": [],
                         "externalReferences": {
-                            "connection": "2f972248-5703-3316-8a1b-742ac3611631"
+                            "connection": "acb938eb-0593-3af4-881d-25fed26a1460"
                         }
                     }
                 }
@@ -223,13 +223,13 @@
                                         "type": "RestResource",
                                         "typeProperties": {
                                             "relativeUrl": {
-                                                "value": "@concat('groups?$filter=isOnDedicatedCapacity eq true&$top=',variables('limit'),'&$skip=', variables('currentSkip'))",
+                                                "value": "@concat('admin/groups?$filter=isOnDedicatedCapacity eq true&$top=',variables('limit'),'&$skip=', variables('currentSkip'))",
                                                 "type": "Expression"
                                             }
                                         },
                                         "schema": [],
                                         "externalReferences": {
-                                            "connection": "2f972248-5703-3316-8a1b-742ac3611631"
+                                            "connection": "acb938eb-0593-3af4-881d-25fed26a1460"
                                         }
                                     }
                                 },
@@ -347,11 +347,11 @@
                             "annotations": [],
                             "type": "RestResource",
                             "typeProperties": {
-                                "relativeUrl": "workspaces"
+                                "relativeUrl": "admin/workspaces"
                             },
                             "schema": [],
                             "externalReferences": {
-                                "connection": "c59bc6c1-79b8-3af7-a7ed-1007ac82e2b9"
+                                "connection": "4b96dc26-aa00-3d00-9ea8-3dea5dab6cc6"
                             }
                         }
                     },

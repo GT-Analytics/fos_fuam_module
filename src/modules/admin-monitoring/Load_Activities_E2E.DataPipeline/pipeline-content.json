@@ -152,13 +152,13 @@
                                         "type": "RestResource",
                                         "typeProperties": {
                                             "relativeUrl": {
-                                                "value": "@concat('activityevents?startDateTime=''',variables('fromDateFormatted'),'''&endDateTime=''', variables('toDateFormatted'), '''')",
+                                                "value": "@concat('admin/activityevents?startDateTime=''',variables('fromDateFormatted'),'''&endDateTime=''', variables('toDateFormatted'), '''')",
                                                 "type": "Expression"
                                             }
                                         },
                                         "schema": [],
                                         "externalReferences": {
-                                            "connection": "2f972248-5703-3316-8a1b-742ac3611631"
+                                            "connection": "acb938eb-0593-3af4-881d-25fed26a1460"
                                         }
                                     }
                                 },

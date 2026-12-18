@@ -94,6 +94,7 @@ Each folder may contain both `items` and child `folders`. Folder names must be u
 
 FOS creates Lakehouses with schema support enabled. Current schema ownership is:
 
+- Core inventory, supporting tables and inventory history use `core`.
 - Admin Monitoring tables use `adm`, except metrics tables. The reserved `admin` name is not used as a schema.
 - Admin Monitoring tables whose names contain `metrics` use `capacity_metrics`.
 - Admin Monitoring transient tables use `staging` in `FOS_Lakehouse`.
@@ -101,6 +102,8 @@ FOS creates Lakehouses with schema support enabled. Current schema ownership is:
 - Cost Analysis tables use `cost` in `FOS_Lakehouse`.
 - Cost Allocation tables use `allocation` in `FOS_Lakehouse`.
 - Direct Lake semantic model partitions declare the corresponding schema name.
+
+For declarative initialization, add `data/modules/<id>/table_definitions.yaml` and an initializer calling the staged `fos_table_definitions.py` runtime with its module ID. Declare its schemas in `deployment_config.yaml`. Composition includes only selected catalogs and rejects duplicate ownership. An optional `cicd/modules/<id>/table_src_config.yaml` enables the read-only extraction action without changing its code. See [Manage table definitions](How_to_manage_table_definitions.md).
 
 When introducing module-specific schemas later, migrate the tables first and then update the corresponding notebook table names, relative Delta paths, pipeline datasets, and semantic model partition `schemaName` values together.
 

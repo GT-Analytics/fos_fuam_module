@@ -77,13 +77,13 @@
                         "type": "RestResource",
                         "typeProperties": {
                             "relativeUrl": {
-                                "value": "@string('capacities/refreshables?$top=1')\n",
+                                "value": "@string('admin/capacities/refreshables?$top=1')\n",
                                 "type": "Expression"
                             }
                         },
                         "schema": [],
                         "externalReferences": {
-                            "connection": "2f972248-5703-3316-8a1b-742ac3611631"
+                            "connection": "acb938eb-0593-3af4-881d-25fed26a1460"
                         }
                     }
                 }
@@ -223,13 +223,13 @@
                                         "type": "RestResource",
                                         "typeProperties": {
                                             "relativeUrl": {
-                                                "value": "@concat('capacities/refreshables?$expand=capacity,group&$top=',variables('limit'),'&$skip=', variables('currentSkip'))",
+                                                "value": "@concat('admin/capacities/refreshables?$expand=capacity,group&$top=',variables('limit'),'&$skip=', variables('currentSkip'))",
                                                 "type": "Expression"
                                             }
                                         },
                                         "schema": [],
                                         "externalReferences": {
-                                            "connection": "2f972248-5703-3316-8a1b-742ac3611631"
+                                            "connection": "acb938eb-0593-3af4-881d-25fed26a1460"
                                         }
                                     }
                                 },

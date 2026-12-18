@@ -1,14 +1,14 @@
 workspace: "FOS"
 connections:
-  pbi_connection : fos pbi-service-api admin
-  fabric_connection: fos fabric-service-api admin
+  pbi_connection : fos pbi-service-api general
+  fabric_connection: fos fabric-service-api general
 
 connection_specs:
   pbi_connection:
-    base_url: https://api.powerbi.com/v1.0/myorg/admin
+    base_url: https://api.powerbi.com/v1.0/myorg
     audience: https://analysis.windows.net/powerbi/api
   fabric_connection:
-    base_url: https://api.fabric.microsoft.com/v1/admin
+    base_url: https://api.fabric.microsoft.com/v1
     audience: https://api.fabric.microsoft.com
 
 semantic_model_lakehouses:

@@ -25,7 +25,10 @@ class ComposeReleaseTests(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         core = self.root / "core"
         self.assertEqual(compose_release(repo, core, "core")["modules"], ["core"])
-        self.assertTrue((core / "data" / "table_definitions.snappy.parquet").is_file())
+        catalog = json.loads((core / "data" / "table_definitions.json").read_text(encoding="utf-8"))
+        self.assertEqual({table["module"] for table in catalog["tables"]}, {"core"})
+        self.assertEqual({table["schema"] for table in catalog["tables"]}, {"core"})
+        self.assertTrue((core / "data" / "fos_table_definitions.py").is_file())
         self.assertFalse((core / "src" / "Load_FOS_Data_E2E.DataPipeline").exists())
 
         bundled = self.root / "with-admin"

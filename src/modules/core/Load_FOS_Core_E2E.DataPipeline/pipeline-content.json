@@ -1,0 +1,79 @@
+{
+    "properties": {
+        "description": "Load Core inventory. Workspaces and Capacities must succeed before Active Items.",
+        "parameters": {
+            "display_data": {
+                "type": "bool",
+                "defaultValue": false
+            }
+        },
+        "activities": [
+            {
+                "name": "Load Workspaces",
+                "type": "ExecutePipeline",
+                "dependsOn": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "type": "PipelineReference",
+                        "referenceName": "7fecf25b-c39b-3f04-afa5-fe7d74c0cef6"
+                    },
+                    "workspaceId": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38",
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "type": "Expression",
+                            "value": "@pipeline().parameters.display_data"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load Capacities",
+                "type": "ExecutePipeline",
+                "dependsOn": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "type": "PipelineReference",
+                        "referenceName": "422dcdf4-04ad-301f-8da7-469ad36e8c74"
+                    },
+                    "workspaceId": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38",
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "type": "Expression",
+                            "value": "@pipeline().parameters.display_data"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Load Active Items",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Load Workspaces",
+                        "dependencyConditions": ["Succeeded"]
+                    },
+                    {
+                        "activity": "Load Capacities",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "typeProperties": {
+                    "pipeline": {
+                        "type": "PipelineReference",
+                        "referenceName": "a8a353b4-22a8-324d-b048-c1853c20827f"
+                    },
+                    "workspaceId": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38",
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "display_data": {
+                            "type": "Expression",
+                            "value": "@pipeline().parameters.display_data"
+                        }
+                    }
+                }
+            }
+        ]
+    }
+}

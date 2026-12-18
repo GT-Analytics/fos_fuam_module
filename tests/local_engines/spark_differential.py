@@ -141,9 +141,9 @@ class MirrorConnection:
 
 def reset_spark(session):
     session.sql("USE default")
-    for schema in ("allocation", "adm", "capacity_metrics", "cost"):
+    for schema in ("allocation", "core", "adm", "capacity_metrics", "cost"):
         session.sql(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-    for schema in ("adm", "capacity_metrics", "cost"):
+    for schema in ("core", "adm", "capacity_metrics", "cost"):
         session.sql(f"CREATE SCHEMA {schema}")
 
 

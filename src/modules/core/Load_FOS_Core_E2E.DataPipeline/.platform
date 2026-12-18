@@ -1,0 +1,12 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+    "metadata": {
+        "type": "DataPipeline",
+        "displayName": "Load_FOS_Core_E2E",
+        "description": "Runs all Core inventory processes."
+    },
+    "config": {
+        "version": "2.0",
+        "logicalId": "9e388964-a22f-3f86-ac0d-7caaebf668a0"
+    }
+}

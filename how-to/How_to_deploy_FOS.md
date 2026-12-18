@@ -36,7 +36,7 @@ Workspace mode requires:
 
 - A Fabric-capacity-backed target workspace with permission to deploy/run the Core
   pipelines and notebooks and write to `FOS_Lakehouse`.
-- A separate **fos fabric-service-api workspace** Web v2 connection, using
+- The reusable **fos fabric-service-api general** Web v2 connection, using
   `https://api.fabric.microsoft.com/v1` as its base URL and
   `https://api.fabric.microsoft.com` as its token audience.
 - Credentials on that connection with access to the source workspaces. Workspace
@@ -136,7 +136,7 @@ core_api_mode = "workspace"
 
 In workspace mode:
 
-- Core deploys one non-admin Fabric connection instead of the two admin connections.
+- Core deploys only the general Fabric connection instead of both general API connections.
   Add its credentials under **Manage connections and gateways** after deployment.
 - Run `Load_PBI_Workspaces_E2E`, `Load_Items_E2E`, and `Load_Capacities_E2E`, or
   schedule them as needed. `Load_Items_E2E` refreshes workspace metadata first,
@@ -184,15 +184,30 @@ chosen before packaging; changing only a connection base URL is not sufficient.
     ![](/monitoring/fabric-unified-admin-monitoring/media/deployment/FOS_basic_deployment_process_3_2.png)
 
 
-> **Info:** In the default admin mode, the notebook will **automatically create** two new cloud connections (without credentials). Workspace-scoped Core uses the single connection described above.
+> **Info:** In the default admin mode, the notebook will **automatically create** two general cloud connections (without credentials). Workspace-scoped Core reuses the same general Fabric connection definition.
 
 | | Connection 1  | Connection 2 |
 |-------------| ------------- | ------------- |
-|Connection Name| fos pbi-service-api admin  | fos fabric-service-api admin  |
+|Connection Name| fos pbi-service-api general  | fos fabric-service-api general  |
 |Connection Type| Web v2  | Web v2  |
-|Base Url| https://api.powerbi.com/v1.0/myorg/admin  | https://api.fabric.microsoft.com/v1/admin  |
+|Base Url| https://api.powerbi.com/v1.0/myorg  | https://api.fabric.microsoft.com/v1  |
 |Token Audience Url| https://analysis.windows.net/powerbi/api| https://api.fabric.microsoft.com|
 |Authentification|Service Principal| Service Principal|
+
+Admin activities specify `admin/...` in their relative URLs, for example
+`admin/capacities`; workspace-scoped activities specify `workspaces` or
+`workspaces/<id>/items` without that prefix. The connection's credentials and
+granted API permissions determine access, not its name or base URL. Using a
+general connection does not remove any endpoint's tenant-admin or capacity-admin
+requirements.
+
+For existing deployments, deploy the updated pipelines and general connections
+together, configure credentials, and retain the old admin connections until all
+consumers have migrated. Do not bind the new relative URLs to old `/admin` base
+URLs: that would request `/admin/admin/...`. Before running **Update FOS Resources**,
+also migrate the configured source workspaces to the general connection names and
+relative URLs; source export configuration now expects those bindings. This
+repository change alone does not modify live connections or pipelines.
 
 > **Error handling:** In case of an error, you'll be able to run the notebook again. It has an update mechanism, which will act as an item update.
 
@@ -350,19 +365,9 @@ You have deployed and configured FOS.
     - Try to run the "Init_FOS_Lakehouse_Tables" notebook to automatically create missing columns
 
 - Deployment in case of Private Link (possible with additional manual steps)
-    - In some cases the deployment notebook can't download the required content from the repository.
-    - In this case follow the steps to be able to deploy FOS
-        1) Run the notebook (the cell beginning with: _src_file_path = "./builtin/data/table_definitions.snappy.parquet"_ - will fail)
-        2) Do a git clone of the whole repository, to download all the files to your local computer.
-        3) Manually create a zip file (src.zip) for the src folder. The zip should have the src folder the only folder contained like this:
-        ![image](/monitoring/fabric-unified-admin-monitoring/media/deployment/FOS_deployment_process_with_private_link_limitation.png)
-        4) After that upload these into the structure you see in the first screenshot
-            - config/modules/admin-monitoring/deployment_order.json
-            - monitoring/fabric-unified-admin-monitoring/config/item_config.yaml
-            - monitoring/fabric-unified-admin-monitoring/data/table_definitions.snappy.parquet
-src.zip
-        5) Run the notebook cells individually, skipping the download of the files in cell 7
-        6) Then everything should be there
+    - Use the existing air-gapped deployment path when the notebook cannot download repository content. Compose the selected modules before packaging `config`, `data`, and `src`; do not zip uncomposed module folders.
+    - Composition compiles reviewed YAML table definitions into `data/table_definitions.json` and includes `data/fos_table_definitions.py`. Keep both in the same deployment payload.
+    - The deployment notebook stages these files before initialization. Do not manually supply the obsolete Parquet catalog or skip catalog validation. See [Manage table definitions](How_to_manage_table_definitions.md).
 
 ----------------
 

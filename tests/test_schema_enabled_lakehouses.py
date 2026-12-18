@@ -1,8 +1,8 @@
-import ast
 import json
 import re
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import yaml
 
@@ -11,7 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULES_ROOT = REPO_ROOT / "src" / "modules"
 ADMIN_LAKEHOUSE_TABLE_PATTERN = re.compile(
     r"\bFOS_Lakehouse\."
-    r"(?!adm(?:\.|\b)|staging(?:\.|\b)|config(?:\.|\b)|"
+    r"(?!core(?:\.|\b)|adm(?:\.|\b)|staging(?:\.|\b)|config(?:\.|\b)|"
     r"capacity_metrics(?:\.|\b)|\{schema_name\}|Lakehouse\b)"
 )
 
@@ -67,7 +67,7 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
             for line in cell.get("source", [])
         )
         self.assertIn(
-            'spark.read.parquet(table_definitions_path)',
+            '_table_catalog["apply_tables"]',
             initializer_source,
         )
 
@@ -80,7 +80,7 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                 "capacity_metrics",
             ),
             "core/Init_FOS_Core_Lakehouse_Tables.Notebook/notebook-content.ipynb": (
-                "adm",
+                "core",
                 "staging",
                 "config",
             ),
@@ -117,6 +117,8 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                     expected_schema = "cost"
                 elif "cost-allocation" in path.parts:
                     expected_schema = "allocation"
+                elif "core" in path.parts:
+                    expected_schema = "core"
                 elif any("CapacityMetricData" in part for part in path.parts):
                     expected_schema = "capacity_metrics"
                 else:
@@ -145,26 +147,24 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                         violations.append(f"{path}: {line.strip()}")
         self.assertEqual(violations, [])
 
-    def test_initializer_table_filters_partition_the_shared_catalog(self):
-        def filter_cell(module, name):
+    def test_initializers_apply_their_module_catalog_before_reference_writes(self):
+        for module, name in (
+            ("core", "Init_FOS_Core_Lakehouse_Tables"),
+            ("admin-monitoring", "Init_FOS_Lakehouse_Tables"),
+        ):
             path = MODULES_ROOT / module / f"{name}.Notebook" / "notebook-content.ipynb"
             cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
-            return ast.parse(next(
-                "".join(cell["source"]) for cell in cells
-                if "core_table_names = (" in "".join(cell.get("source", []))
-            ))
-
-        core = filter_cell("core", "Init_FOS_Core_Lakehouse_Tables")
-        admin = filter_cell("admin-monitoring", "Init_FOS_Lakehouse_Tables")
-        core_names = ast.literal_eval(core.body[0].value)
-        self.assertEqual(core_names, ast.literal_eval(admin.body[0].value))
-        self.assertTrue({"active_items", "capacities", "workspaces"} <= set(core_names))
-        self.assertNotIn("activities", core_names)
-        core_filter = next(node for node in ast.walk(core) if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "where")
-        admin_filter = next(node for node in ast.walk(admin) if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "where")
-        self.assertIsInstance(admin_filter.args[0], ast.UnaryOp)
-        self.assertIsInstance(admin_filter.args[0].op, ast.Invert)
-        self.assertEqual(ast.dump(core_filter.args[0]), ast.dump(admin_filter.args[0].operand))
+            code = ["".join(cell.get("source", [])) for cell in cells]
+            index = next(i for i, source in enumerate(code) if '_table_catalog["apply_tables"]' in source)
+            apply = MagicMock()
+            spark = object()
+            with patch("runpy.run_path", return_value={"apply_tables": apply}):
+                exec(code[index], {"spark": spark})
+            apply.assert_called_once_with(
+                spark, "/lakehouse/default/Files/FOS/config/table_definitions.json", module
+            )
+            first_write = next(i for i, source in enumerate(code) if "saveAsTable" in source)
+            self.assertLess(index, first_write)
 
     def test_reserved_admin_schema_is_not_used_for_storage(self):
         storage_tokens = (
@@ -254,19 +254,12 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                 with self.subTest(path=path):
                     self.assertIn("schemaName: capacity_metrics", text)
 
-        init_notebook = json.loads(
-            (
-                MODULES_ROOT
-                / "admin-monitoring/Init_FOS_Lakehouse_Tables.Notebook/notebook-content.ipynb"
-            ).read_text(encoding="utf-8")
+        catalog = yaml.safe_load(
+            (REPO_ROOT / "data/modules/admin-monitoring/table_definitions.yaml").read_text(encoding="utf-8")
         )
-        init_source = "\n".join(
-            line for cell in init_notebook["cells"] for line in cell.get("source", [])
-        )
-        self.assertIn(
-            '"capacity_metrics" if "metrics" in table_name.lower() else "adm"',
-            init_source,
-        )
+        definitions = {table["name"]: table for table in catalog["tables"]}
+        for name in metrics_tables:
+            self.assertEqual(definitions[name]["schema"], "capacity_metrics")
 
     def test_cost_analysis_uses_cost_schema(self):
         config = yaml.safe_load(
@@ -325,6 +318,10 @@ class SchemaEnabledLakehouseTests(unittest.TestCase):
                     expected_schema = "allocation"
                 elif "metrics" in path.stem.lower():
                     expected_schema = "capacity_metrics"
+                elif path.stem in {
+                    "active_items", "capacities", "capacity_regions", "capacity_users", "workspaces",
+                }:
+                    expected_schema = "core"
                 else:
                     expected_schema = "adm"
                 self.assertIn(

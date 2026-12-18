@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'cicd/release/**'
+      - 'cicd/export_table_definitions.py'
       - 'cicd/upstream/**'
       - 'cicd/modules/**'
       - 'config/release.yaml'
@@ -13,6 +14,7 @@ on:
       - 'scripts/Deploy_FOS.ipynb'
       - 'src/modules/**'
       - 'tests/**'
+      - '.github/workflows/update-table-definitions.yml'
   workflow_dispatch:
 
 env:

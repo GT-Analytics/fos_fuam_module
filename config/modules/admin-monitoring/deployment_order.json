@@ -4,12 +4,12 @@
         "fos_id": "66db2b7f-f5d7-34ab-b4ef-640bd59a9b38"
     },
     {
-        "name": "fos pbi-service-api admin",
-        "fos_id": "2f972248-5703-3316-8a1b-742ac3611631"
+        "name": "fos pbi-service-api general",
+        "fos_id": "acb938eb-0593-3af4-881d-25fed26a1460"
     },
     {
-        "name": "fos fabric-service-api admin",
-        "fos_id": "c59bc6c1-79b8-3af7-a7ed-1007ac82e2b9"
+        "name": "fos fabric-service-api general",
+        "fos_id": "4b96dc26-aa00-3d00-9ea8-3dea5dab6cc6"
     },
     {
         "name": "FOS_Lakehouse.Lakehouse",

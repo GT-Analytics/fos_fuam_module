@@ -27,7 +27,7 @@ Default deployment includes `core`, `admin-monitoring`, `cost-analysis`, and `ca
 
 | Deployment/module | Recommended daily action | Gate before accepting the result or starting a consumer |
 |---|---|---|
-| Core only | Run `Load_PBI_Workspaces_E2E`, `Load_Capacities_E2E` and `Load_Items_E2E`; complete workspace/capacity inventory before accepting item inventory. | Inspect each pipeline's child activities and notebook output; validate expected inventory scope and counts. Core has no central orchestrator and no `FOS_Core_Report`. |
+| Core only | Run the workspace-root `Load_FOS_Core_E2E`; it loads Workspaces and Capacities before Active Items with success-only dependencies. | Inspect child activities and notebook output; validate expected inventory scope and counts. Core has no `FOS_Core_Report`. |
 | Admin Monitoring | Schedule `Load_FOS_Data_E2E`. It calls the Core loaders; avoid a competing Core schedule against the same tables. | Check relevant child loads, especially capacity metrics and activities, and source-date coverage. Some dependencies use `Completed`, not `Succeeded`; a green top-level run is insufficient evidence of complete collection. |
 | Cost Analysis | Run `Load Cost_Analysis E2E` after the Azure FOCUS export is available. Recommended daily window: `FromMonth=-1`, `ToMonth=0`. | Confirm export delivery, readable `Files/focuscost`, successful child notebooks and expected dates/scopes in `cost.focus_fabric`. It can run independently of monitoring, but must finish before allocation. |
 | Cost Allocation, if selected | Run `Load_Cost_Allocation_E2E` after both monitoring and cost gates pass. | No overlapping allocation writers or upstream loads. Review run log, ERROR and WARN checks, mappings and reconciliation; then explicitly refresh `Cost_Allocation_SM` before publishing. |
@@ -62,11 +62,11 @@ Run these against the SQL analytics endpoint of `FOS_Lakehouse`, with read acces
 
 ```sql
 -- Core inventory presence; compare counts with the expected collection scope.
-SELECT 'workspaces' AS Entity, COUNT_BIG(*) AS RowCount FROM adm.workspaces
+SELECT 'workspaces' AS Entity, COUNT_BIG(*) AS RowCount FROM core.workspaces
 UNION ALL
-SELECT 'capacities', COUNT_BIG(*) FROM adm.capacities
+SELECT 'capacities', COUNT_BIG(*) FROM core.capacities
 UNION ALL
-SELECT 'active_items', COUNT_BIG(*) FROM adm.active_items;
+SELECT 'active_items', COUNT_BIG(*) FROM core.active_items;
 
 -- Historical consumption coverage. DateKey is an integer in yyyyMMdd form.
 SELECT MIN(DateKey) AS FirstDateKey,

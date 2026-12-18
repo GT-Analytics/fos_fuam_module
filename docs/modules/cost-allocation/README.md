@@ -29,7 +29,7 @@ The module is **optional and independent**: it is not part of the default FOS re
 flowchart LR
     subgraph FUAM[Admin Monitoring]
         M[capacity_metrics_by_item_by_operation_by_day]
-        D[adm.capacities / workspaces / active_items / domains / tags]
+        D[core.capacities / workspaces / active_items / workspace_tags; adm.domains_flatten]
     end
     subgraph FCA[Cost Analysis]
         F[cost.focus_fabric + meters + resources]
@@ -49,7 +49,7 @@ flowchart LR
 
 ## Requirements
 
-* **Admin Monitoring** deployed and loaded, **including the capacity metrics** (`capacity_metrics.capacity_metrics_by_item_by_operation_by_day`), plus `adm.capacities`, `adm.workspaces` and `adm.active_items`.
+* **Core and Admin Monitoring** deployed and loaded, **including the capacity metrics** (`capacity_metrics.capacity_metrics_by_item_by_operation_by_day`), plus `core.capacities`, `core.workspaces` and `core.active_items`.
 * **Cost Analysis** deployed and loaded for the Azure cost of the Fabric capacities (`cost.focus_fabric`).
 * Both modules in the same FOS workspace and `FOS_Lakehouse` (this is how FOS deploys them).
 * The capacities you want to allocate are billed through Azure `Microsoft.Fabric/capacities` resources (F SKUs) and are visible in Admin Monitoring.

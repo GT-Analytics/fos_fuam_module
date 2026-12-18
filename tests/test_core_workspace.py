@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+from urllib.parse import urljoin
 
 import yaml
 
@@ -54,7 +55,7 @@ class CoreModeDeploymentTests(unittest.TestCase):
         config = yaml.safe_load(
             (self.output / "config" / "deployment_config.yaml").read_text(encoding="utf-8")
         )
-        self.assertEqual(config["connections"], {"fabric_connection": "fos fabric-service-api workspace"})
+        self.assertEqual(config["connections"], {"fabric_connection": "fos fabric-service-api general"})
         self.assertEqual(
             config["connection_specs"]["fabric_connection"]["base_url"],
             "https://api.fabric.microsoft.com/v1",
@@ -63,6 +64,7 @@ class CoreModeDeploymentTests(unittest.TestCase):
         order = json.loads((self.output / "config" / "deployment_order.json").read_text(encoding="utf-8"))
         ids = {entry["fos_id"] for entry in order}
         names = [entry["name"] for entry in order]
+        self.assertNotIn("fos pbi-service-api general", names)
         self.assertLess(names.index("Load_Core_Workspace_Items_Page.DataPipeline"), names.index("Load_Items_E2E.DataPipeline"))
         for path in (self.output / "src").glob("*.DataPipeline/pipeline-content.json"):
             pipeline = json.loads(path.read_text(encoding="utf-8"))
@@ -123,6 +125,101 @@ class CoreModeDeploymentTests(unittest.TestCase):
                 (self.output / "src" / source.parent.name / source.name).read_bytes(),
             )
 
+    def test_general_connections_preserve_admin_endpoints_and_export_mappings(self):
+        bases = {
+            "pbi_connection": "https://api.powerbi.com/v1.0/myorg",
+            "fabric_connection": "https://api.fabric.microsoft.com/v1",
+        }
+        expected = {
+            "Load_Capacities_E2E": [("pbi_connection", "capacities")],
+            "Load_Items_E2E": [("fabric_connection", "items")],
+            "Load_PBI_Workspaces_E2E": [
+                ("pbi_connection", "@string('groups?$filter=isOnDedicatedCapacity eq true&$top=1')"),
+                ("pbi_connection", "@concat('groups?$filter=isOnDedicatedCapacity eq true&$top=',variables('limit'),'&$skip=', variables('currentSkip'))"),
+                ("fabric_connection", "workspaces"),
+            ],
+            "Load_Activities_E2E": [
+                ("pbi_connection", "@concat('activityevents?startDateTime=''',variables('fromDateFormatted'),'''&endDateTime=''', variables('toDateFormatted'), '''')"),
+            ],
+            "Load_Capacity_Refreshables_E2E": [
+                ("pbi_connection", "@string('capacities/refreshables?$top=1')"),
+                ("pbi_connection", "@concat('capacities/refreshables?$expand=capacity,group&$top=',variables('limit'),'&$skip=', variables('currentSkip'))"),
+            ],
+            "Load_Delegated_Tenant_Settings_Overrides_E2E": [
+                ("fabric_connection", "capacities/delegatedTenantSettingOverrides"),
+            ],
+            "Load_Domains_E2E": [("fabric_connection", "domains")],
+            "Load_Git_Connections_E2E": [("fabric_connection", "workspaces/discoverGitConnections")],
+            "Load_Tags_E2E": [("fabric_connection", "tags")],
+            "Load_Tenant_Settings_E2E": [("fabric_connection", "tenantsettings")],
+            "Load_WidelyShared_OrganizationLinks_E2E": [
+                ("pbi_connection", "widelySharedArtifacts/linksSharedToWholeOrganization"),
+            ],
+            "Load_WidelyShared_PublishedToWeb_E2E": [
+                ("pbi_connection", "widelySharedArtifacts/publishedToWeb"),
+            ],
+        }
+        actual = {}
+        for module in ("core", "admin-monitoring"):
+            config_root = ROOT / "config" / "modules" / module
+            config = yaml.safe_load((config_root / "deployment_config.yaml").read_text(encoding="utf-8"))
+            export = yaml.safe_load(
+                (ROOT / "cicd" / "modules" / module / "item_src_config.yaml").read_text(encoding="utf-8")
+            )
+            self.assertEqual(export["connections"], config["connections"])
+            order = json.loads((config_root / "deployment_order.json").read_text(encoding="utf-8"))
+            connection_keys = {
+                entry["fos_id"]: key
+                for entry in order
+                for key, name in config["connections"].items()
+                if entry["name"] == name
+            }
+            for path in (ROOT / "src" / "modules" / module).glob("*.DataPipeline/pipeline-content.json"):
+                pipeline = json.loads(path.read_text(encoding="utf-8"))
+                endpoints = []
+                for activity in activities(pipeline["properties"]["activities"]):
+                    props = activity.get("typeProperties", {})
+                    dataset = props.get("datasetSettings", props.get("source", {}).get("datasetSettings"))
+                    if not dataset or dataset.get("type") != "RestResource":
+                        continue
+                    key = connection_keys[dataset["externalReferences"]["connection"]]
+                    relative = dataset["typeProperties"]["relativeUrl"]
+                    base = config["connection_specs"][key]["base_url"].rstrip("/") + "/"
+                    if isinstance(relative, dict):
+                        self.assertEqual(relative["type"], "Expression")
+                        value = relative["value"].strip()
+                        endpoints.append((key, value.replace("'", "'" + base, 1)))
+                    else:
+                        endpoints.append((key, urljoin(base, relative)))
+                if endpoints:
+                    actual[path.parent.name.removesuffix(".DataPipeline")] = endpoints
+        resolved = {}
+        for name, endpoints in expected.items():
+            resolved[name] = [
+                (key, value.replace("'", "'" + bases[key] + "/admin/", 1)
+                 if value.startswith("@") else bases[key] + "/admin/" + value)
+                for key, value in endpoints
+            ]
+        self.assertEqual(actual, resolved)
+
+    def test_core_orchestrator_is_at_workspace_root_and_waits_for_inventory(self):
+        self.compose("admin")
+        pipeline = self.pipeline("Load_FOS_Core_E2E")
+        order = json.loads((self.output / "config/deployment_order.json").read_text(encoding="utf-8"))
+        names = [entry["name"] for entry in order]
+        config = yaml.safe_load((self.output / "config/deployment_config.yaml").read_text(encoding="utf-8"))
+        self.assertNotIn("Load_FOS_Core_E2E.DataPipeline", json.dumps(config["folders"]))
+        activities_by_name = {activity["name"]: activity for activity in pipeline["activities"]}
+        self.assertEqual(activities_by_name["Load Workspaces"]["dependsOn"], [])
+        self.assertEqual(activities_by_name["Load Capacities"]["dependsOn"], [])
+        self.assertEqual(activities_by_name["Load Active Items"]["dependsOn"], [
+            {"activity": "Load Workspaces", "dependencyConditions": ["Succeeded"]},
+            {"activity": "Load Capacities", "dependencyConditions": ["Succeeded"]},
+        ])
+        for name in ("Load_PBI_Workspaces_E2E", "Load_Capacities_E2E", "Load_Items_E2E"):
+            self.assertLess(names.index(name + ".DataPipeline"), names.index("Load_FOS_Core_E2E.DataPipeline"))
+        self.assertTrue(all(a["typeProperties"]["waitOnCompletion"] for a in pipeline["activities"]))
+
     def test_rejects_invalid_modes_and_transitive_admin_dependency(self):
         for mode, modules, message in (
             ("automatic", "core", "must be"),
@@ -177,6 +274,41 @@ class CoreModeDeploymentTests(unittest.TestCase):
         fs.cp.return_value = True
         exec(cell, namespace)
         self.assertEqual(fs.cp.call_args.args[1], "target/config/fos_core_workspace.py")
+
+    def test_table_catalog_staging_requires_and_copies_both_payload_files(self):
+        cell = next(
+            cell for cell in code_cells(ROOT / "scripts" / "Deploy_FOS.ipynb")
+            if "catalog_runtime = Path(" in cell
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            local = Path(directory)
+            catalog = local / "table_definitions.json"
+            runtime = local / "fos_table_definitions.py"
+            catalog.write_text("{}", encoding="utf-8")
+            fs = MagicMock()
+            fs.mkdirs.return_value = True
+            fs.exists.return_value = False
+            fs.cp.return_value = True
+            fs_conf = SimpleNamespace(get=lambda key: "abfss://workspace@onelake.dfs.fabric.microsoft.com/")
+            namespace = {
+                "Path": lambda path: local / Path(path).name, "os": os,
+                "fab_get_id": lambda name: "lakehouse", "trg_workspace_id": "workspace",
+                "table_definitions_path": str(catalog),
+                "post_deployment": {"jobs": [{"item": "Init_FOS_Core_Lakehouse_Tables.Notebook"}]},
+                "notebookutils": SimpleNamespace(fs=fs, conf=fs_conf),
+            }
+            with self.assertRaisesRegex(FileNotFoundError, "Table catalog"):
+                exec(cell, namespace)
+            fs.cp.assert_not_called()
+            runtime.write_text("", encoding="utf-8")
+            exec(cell, namespace)
+            self.assertEqual(
+                [call.args[1].rsplit("/", 1)[-1] for call in fs.cp.call_args_list],
+                ["table_definitions.json", "fos_table_definitions.py"],
+            )
+            fs.cp.return_value = False
+            with self.assertRaisesRegex(RuntimeError, "Failed to stage"):
+                exec(cell, namespace)
 
     def test_airgapped_job_passes_mode_with_and_without_git_context(self):
         tree = ast.parse((ROOT / "cicd" / "release" / "deploy_fos.py").read_text(encoding="utf-8"))
