@@ -97,6 +97,8 @@ See the [Cost Analysis module overview](modules/cost-analysis/README.md).
 
 With Admin Monitoring deployed, run **`Load_FOS_Data_E2E`**:
 
+The parent runs `Load_Core_E2E` first, then `Load_Admin_Monitoring_E2E` and `Load_Capacity_Metrics_E2E` in parallel. For an Admin-only rerun, use `Load_Admin_Monitoring_E2E` after verifying that Core data is current.
+
 | Parameter | First-load choice | Current default / subsequent daily choice |
 |---|---|---|
 | `metric_days_in_scope` | Up to `14`, subject to source availability | `2` |

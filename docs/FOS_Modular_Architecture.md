@@ -12,7 +12,7 @@ For a first deployment and initial data load, start with the [Quickstart](FOS_Qu
 |---|---|---|---|
 | `core` | Collect Workspaces, Capacities, and Active Items; initialize their tables and provide the shared `FOS_Lakehouse`. | Included | None |
 | `capacity-utilization-history` | Historical Capacity Metrics pipeline, notebooks, configuration, and Lakehouse tables. | Included | `core` |
-| `admin-monitoring` | Tenant-wide monitoring, activities, inventory, settings, maintenance, and existing FOS models and reports. `Load_FOS_Data_E2E` calls the historical Capacity Metrics loader. | Included | `core`, `capacity-utilization-history` |
+| `admin-monitoring` | Tenant-wide monitoring, activities, inventory, settings, maintenance, and existing FOS models and reports. `Load_Admin_Monitoring_E2E` owns the Admin collection steps; `Load_FOS_Data_E2E` invokes the module pipelines. | Included | `core`, `capacity-utilization-history` |
 | `cost-analysis` | Load and analyze Azure cost data, reservations, and quotas, with its own semantic model and report. | Included | None |
 | `cost-allocation` | Combine monitoring consumption and cost data into persisted allocation results, with its own semantic model and report. | Included | `admin-monitoring`, `capacity-utilization-history`, `cost-analysis` |
 | `capacity-utilization` | Import the Real-Time Intelligence items: Eventstream, Eventhouse/KQL database, dashboard, and updater items. | Included by the GitHub workflow; not imported by the deployment notebook | None for the RTI importer |
@@ -100,7 +100,7 @@ uuid.uuid3(uuid.NAMESPACE_DNS, "FOS" + item_name)
 
 Here, `item_name` is the full deployment name, for example `Load_Items_E2E.DataPipeline`. The module ID is deliberately **not** part of the namespace. Source item names must therefore be unique across composed modules.
 
-For cross-module references, use `reference_items` in the development export configuration. For example, [Admin Monitoring's export configuration](../cicd/modules/admin-monitoring/item_src_config.yaml) references the three Core pipelines. The exporter resolves their source IDs and rewrites references to FOS IDs, without copying those pipelines into Admin Monitoring or adding them to its deployment order.
+For cross-module references, use `reference_items` in the development export configuration. For example, [Admin Monitoring's export configuration](../cicd/modules/admin-monitoring/item_src_config.yaml) references `Load_Core_E2E` and `Load_Capacity_Metrics_E2E`. The exporter rewrites their source IDs to FOS IDs without copying those pipelines into Admin Monitoring or adding them to its deployment order.
 
 This keeps `Load_FOS_Data_E2E` working after the Core split while Core remains the only owner of those pipeline definitions.
 
@@ -163,7 +163,7 @@ Workspace folders provide a second boundary: **Core**, **Admin Monitoring**, **C
 At runtime:
 
 - Pipelines orchestrate source extraction and notebook execution; notebooks transform and persist Delta tables.
-- Core owns `Load_Core_E2E` for standalone inventory refresh. Admin Monitoring owns `Load_FOS_Data_E2E` and calls the Core loaders itself; do not schedule both against the same tables.
+- `Load_FOS_Data_E2E` calls `Load_Core_E2E` once. When Core completes, `Load_Admin_Monitoring_E2E` and `Load_Capacity_Metrics_E2E` run in parallel. The optional Optimization call waits for both and is inactive by default. Cost Analysis, Cost Allocation, and the RTI updater remain separate.
 - Cost Allocation reads monitoring and cost schemas, but writes only to `allocation`. Its inputs must be loaded before allocation runs.
 - Module semantic models bind to the corresponding Lakehouse tables using Direct Lake; reports remain module-owned.
 - Capacity Utilization owns both the historical `capacity_metrics` ingestion in the Lakehouse and the separate RTI Eventstream and Eventhouse/KQL path.

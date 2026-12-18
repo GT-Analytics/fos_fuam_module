@@ -136,6 +136,10 @@
         "fos_id": "3baac3c9-cca2-30f3-8f5a-f476c7d323ea"
     },
     {
+        "name": "Load_Admin_Monitoring_E2E.DataPipeline",
+        "fos_id": "d713c1a0-189e-399b-942a-c2cacfb2fec4"
+    },
+    {
         "name": "Load_FOS_Data_E2E.DataPipeline",
         "fos_id": "18f74d55-4ae8-31a1-be03-e420859a2561"
     },

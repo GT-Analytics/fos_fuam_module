@@ -4,9 +4,7 @@ connections:
   fabric_connection: fos fabric-service-api admin
 
 reference_items:
-  - Load_Items_E2E.DataPipeline
-  - Load_Capacities_E2E.DataPipeline
-  - Load_PBI_Workspaces_E2E.DataPipeline
+  - Load_Core_E2E.DataPipeline
   - Load_Capacity_Metrics_E2E.DataPipeline
 
 items:
@@ -55,6 +53,7 @@ items:
   - 01_Run_Optimization_Module_for_SM_Unit.Notebook
   - Load_Optimization_Module_E2E.DataPipeline
 
+  - Load_Admin_Monitoring_E2E.DataPipeline
   - Load_FOS_Data_E2E.DataPipeline
 
   - FOS_Item_SM.SemanticModel

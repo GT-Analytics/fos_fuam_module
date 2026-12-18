@@ -35,12 +35,12 @@ class ComposeReleaseTests(unittest.TestCase):
         )
         order = json.loads((bundled / "config" / "deployment_order.json").read_text(encoding="utf-8"))
         names = [entry["name"] for entry in order]
-        orchestrator = (bundled / "src" / "Load_FOS_Data_E2E.DataPipeline" / "pipeline-content.json").read_text(encoding="utf-8")
+        core_orchestrator = (core / "src" / "Load_Core_E2E.DataPipeline" / "pipeline-content.json").read_text(encoding="utf-8")
         for pipeline in ("Load_Items_E2E", "Load_Capacities_E2E", "Load_PBI_Workspaces_E2E"):
             pipeline_name = f"{pipeline}.DataPipeline"
             self.assertTrue((core / "src" / pipeline_name).is_dir())
-            self.assertIn(order[names.index(pipeline_name)]["fos_id"], orchestrator)
-            self.assertLess(names.index(pipeline_name), names.index("Load_FOS_Data_E2E.DataPipeline"))
+            self.assertIn(order[names.index(pipeline_name)]["fos_id"], core_orchestrator)
+            self.assertLess(names.index(pipeline_name), names.index("Load_Core_E2E.DataPipeline"))
         deployment = yaml.safe_load((bundled / "config" / "deployment_config.yaml").read_text(encoding="utf-8"))
         jobs = [job["item"] for job in deployment["post_deployment"]["jobs"]]
         self.assertLess(jobs.index("Init_FOS_Core_Lakehouse_Tables.Notebook"), jobs.index("Init_FOS_Lakehouse_Tables.Notebook"))

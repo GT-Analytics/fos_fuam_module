@@ -33,6 +33,8 @@ post_deployment:
 
 folders:
   - name: Admin Monitoring
+    items:
+      - Load_Admin_Monitoring_E2E.DataPipeline
     folders:
       - name: Deployment
         items:

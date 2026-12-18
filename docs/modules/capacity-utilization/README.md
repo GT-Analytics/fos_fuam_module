@@ -36,7 +36,7 @@ Admin semantic models, reports, and the Admin compatibility initializer stay in 
 
 ## Native RTI
 
-Validate the checked-in Fabric definitions locally with `python -m cicd.release.deploy_capacity_utilization --validate`. The runner imports the following items separately from the notebook deployment:
+Validate the checked-in Fabric definitions locally with `python -m cicd.release.deploy_capacity_utilization --validate`. The runner places the following items in the **Capacity Utilization** folder, separate from the historical **Capacity Metrics** subfolder. On redeployment it moves any misplaced items without recreating them; the KQL database follows its Eventhouse.
 
 1. `FOS_Eventhouse`
 2. `Capacity_Utilization` (the runner normalizes the KQL database name `Capacity Utilization`; the database is attached to `FOS_Eventhouse`)
