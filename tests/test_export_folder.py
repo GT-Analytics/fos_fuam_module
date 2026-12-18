@@ -75,7 +75,7 @@ class FolderExportTests(unittest.TestCase):
         }]}}}
 
     def test_exports_nested_items_and_child_database_without_name_collisions(self):
-        with patch("cicd.export_folder.fabric_api", self.api), patch("cicd.export_folder.time.sleep"):
+        with patch("cicd.release.fabric_api.fabric_api", self.api), patch("cicd.release.fabric_api.time.sleep"):
             export_folder(self.root, self.module_id, "Example", "export")
         inventory = json.loads(self.catalog.read_text(encoding="utf-8"))
         items = {item["id"]: item for item in inventory["items"]}
@@ -97,7 +97,7 @@ class FolderExportTests(unittest.TestCase):
         (self.source / "old.txt").write_text("keep", encoding="utf-8")
         self.catalog.write_text("{}", encoding="utf-8")
         self.invalid_path = "../escape"
-        with patch("cicd.export_folder.fabric_api", self.api), patch("cicd.export_folder.time.sleep"):
+        with patch("cicd.release.fabric_api.fabric_api", self.api), patch("cicd.release.fabric_api.time.sleep"):
             with self.assertRaisesRegex(FolderExportError, r"Same name.*Unsafe"):
                 export_folder(self.root, self.module_id, "Example", "export")
         self.assertEqual((self.source / "old.txt").read_text(encoding="utf-8"), "keep")
@@ -105,7 +105,7 @@ class FolderExportTests(unittest.TestCase):
 
     def test_refuses_case_insensitive_source_name_collision(self):
         self.duplicate_item = True
-        with patch("cicd.export_folder.fabric_api", self.api), patch("cicd.export_folder.time.sleep"):
+        with patch("cicd.release.fabric_api.fabric_api", self.api), patch("cicd.release.fabric_api.time.sleep"):
             with self.assertRaisesRegex(FolderExportError, "Duplicate source folder"):
                 export_folder(self.root, self.module_id, "Example", "export")
         self.assertFalse(self.source.exists())

@@ -110,7 +110,7 @@ Please see [FOS's Authorization & Authentication](/monitoring/fabric-unified-adm
 
 |Value|Deployment scope|
 |---|---|
-|`None` or `"all"`|All modules enabled in `config/release.yaml` (optional modules such as `cost-allocation` are not included)|
+|`None` or `"all"`|Core, Admin Monitoring, Cost Analysis, and Capacity Utilization (excludes Cost Allocation)|
 |`"core"`|Workspaces, Capacities, and Active Items only|
 |`"admin-monitoring"`|Admin Monitoring and its Core dependency|
 |`"cost-analysis"`|Fabric Cost Analysis only|
@@ -118,8 +118,11 @@ Please see [FOS's Authorization & Authentication](/monitoring/fabric-unified-adm
 |`["admin-monitoring", "cost-analysis"]`|Both modules using list syntax|
 |`"cost-allocation"`|[Optional Cost Allocation](/monitoring/fabric-unified-admin-monitoring/docs/modules/cost-allocation/README.md); Admin Monitoring and Cost Analysis, which it reads, are added|
 |`"admin-monitoring,cost-analysis,cost-allocation"`|The three modules|
+|`"capacity-utilization"`|Capacity Utilization only|
 
 `modules_to_deploy` applies to direct GitHub downloads. Air-gapped archives are already composed for their selected scope before the notebook runs.
+
+Capacity Utilization requires the deployment identity to be a capacity admin on the target capacity. If you don't have that access, select `"admin-monitoring,cost-analysis"` to deploy the other default modules.
 
 #### Core API mode
 

@@ -12,7 +12,7 @@ The **data ingestion** logic is orchestrated and parameterizable, allowing you t
 
 FOS has two distinct levels of modularity:
 
-- **Deployment modules** bundle Fabric items, configuration, initialization assets, and optional documentation. The default release includes `core`, `admin-monitoring`, and `cost-analysis`. `cost-allocation` is optional; `capacity-utilization` uses a dedicated opt-in GitHub Actions import.
+- **Deployment modules** bundle Fabric items, configuration, initialization assets, and optional documentation. The default release includes `core`, `admin-monitoring`, `cost-analysis`, and `capacity-utilization`. `cost-allocation` remains opt-in.
 - **Collection pipelines** implement individual ingestion flows inside a deployment module. They are not independently registered release modules.
 
 Core owns the Workspaces, Capacities, and Active Items pipelines and provides `FOS_Lakehouse`. Admin Monitoring depends on Core and owns `Load_FOS_Data_E2E` and the existing monitoring reports. The orchestrator still calls Core's pipelines using their stable item identities. A Core-only deployment does not include that orchestrator or the reports named `FOS_Core_*`; those names do not indicate membership of the `core` deployment module.

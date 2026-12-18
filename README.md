@@ -7,7 +7,7 @@
 [Want to get a brief introduction on FOS? - Watch the video](https://youtu.be/CmHMOsQcMGI)
 
 > [!IMPORTANT]  
-> FOS will support the Capacity Utilization Events mode in the future. This features takes Fabric monitoring to the next level by providing near-real time CU consumption.
+> The Capacity Utilization module uses Fabric capacity events to monitor CU consumption in near real time.
 
 > [!CAUTION]  
 > The FOS solution accelerator is not an official Microsoft product! It is a solution accelerator, which can help you implement a monitoring solution within Fabric. As such there is no offical support available and there is a risk that things might break. E.g. the extraction of Capacity Metrics data. This is based on the Capacity Metrics App and elements of that App could change without notice and impact FOS.
@@ -55,9 +55,9 @@ FOS separates deployable modules from the collection pipelines inside them:
 - **Admin Monitoring** extends Core with tenant monitoring, orchestration, semantic models, and reports.
 - **Cost Analysis** adds Azure cost, reservation, and quota analysis.
 - **Cost Allocation** is opt-in and combines monitoring consumption with cost data.
-- **Capacity Utilization** is an independent opt-in Real-Time Intelligence import through GitHub Actions.
+- **Capacity Utilization** monitors real-time capacity events and deploys from the same notebook.
 
-The default deployment includes Core, Admin Monitoring, and Cost Analysis. Selecting a module adds its declared dependencies; optional modules are not included in `all`.
+The default deployment (`all`) includes Core, Admin Monitoring, Cost Analysis, and Capacity Utilization. Selecting a module adds its declared dependencies; Cost Allocation remains opt-in.
 
 See the [modular architecture guide](docs/FOS_Modular_Architecture.md) for architecture diagrams, module boundaries, shared storage, and the development-to-deployment flow.
 
