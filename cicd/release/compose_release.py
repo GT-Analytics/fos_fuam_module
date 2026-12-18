@@ -10,9 +10,11 @@ import yaml
 
 if __package__:
     from .core_mode import configure_core_mode
+    from .table_definitions import compose_catalogs
     from . import deploy_capacity_utilization
 else:
     from core_mode import configure_core_mode
+    from table_definitions import compose_catalogs
     import deploy_capacity_utilization
 
 
@@ -377,6 +379,7 @@ def compose_release(repo_root, output_root, selected_modules=None, core_api_mode
     src_owners = {}
     source_item_owners = {}
     shared_resource_owners = {}
+    table_catalogs = []
 
     for module in enabled_modules:
         module_id = module["id"]
@@ -438,15 +441,34 @@ def compose_release(repo_root, output_root, selected_modules=None, core_api_mode
             module_deployment_order,
             module_id,
         )
+        catalog_path = data_dir / "table_definitions.yaml"
+        if catalog_path.is_file():
+            table_catalogs.append((module_id, catalog_path))
         _copy_tree(
             data_dir,
             output_data,
             data_owners,
             module_id,
-            excluded_names={path.name for path in data_dir.glob("current_*_version.json")},
+            excluded_names={
+                "table_definitions.yaml",
+                *[path.name for path in data_dir.glob("current_*_version.json")],
+            },
         )
         _register_source_items(src_dir, source_item_owners, module_id)
         _copy_tree(src_dir, output_src, src_owners, module_id)
+
+    if table_catalogs:
+        try:
+            catalog = compose_catalogs(table_catalogs)
+        except ValueError as error:
+            raise CompositionError(f"Invalid table definitions: {error}") from error
+        (output_data / "table_definitions.json").write_text(
+            json.dumps(catalog, indent=2) + "\n", encoding="utf-8"
+        )
+        shutil.copyfile(
+            Path(__file__).with_name("table_definitions.py"),
+            output_data / "fos_table_definitions.py",
+        )
 
     if "core" in enabled_ids:
         configure_core_mode(output_root, deployment_config, deployment_order, core_api_mode)

@@ -1,0 +1,214 @@
+schema_version: 1
+lakehouse: FOS_Lakehouse
+tables:
+- schema: core
+  name: capacity_regions
+  columns:
+  - name: Continent
+    type: string
+  - name: FabricRegion
+    type: string
+  - name: Latitude
+    type: double
+  - name: Longitude
+    type: double
+  - name: Location
+    type: string
+- schema: core
+  name: capacity_users
+  columns:
+  - name: role
+    type: string
+  - name: CapacityId
+    type: string
+  - name: user
+    type: string
+- schema: core
+  name: active_items
+  columns:
+  - name: type
+    type: string
+  - name: capacityId
+    type: string
+  - name: state
+    type: string
+  - name: description
+    type: string
+  - name: name
+    type: string
+  - name: lastUpdatedDate
+    type: string
+  - name: workspaceId
+    type: string
+  - name: fos_deleted
+    type: boolean
+  - name: id
+    type: string
+  - name: fos_modified_at
+    type: timestamp
+  - name: folderId
+    type: string
+  - name: creatorUserPrincipalName
+    type: string
+  - name: creatorPrincipal
+    type: struct<displayName:string,id:string,type:string,userDetails:struct<userPrincipalName:string>>
+- schema: core
+  name: workspaces_history
+  columns:
+  - name: IsOnDedicatedCapacity
+    type: boolean
+  - name: WorkspaceName
+    type: string
+  - name: HasWorkspaceLevelSettings
+    type: boolean
+  - name: State
+    type: string
+  - name: IsReadOnly
+    type: boolean
+  - name: DefaultDatasetStorageFormat
+    type: string
+  - name: Snapshot_WorkspaceId
+    type: string
+  - name: fos_modified_at
+    type: timestamp
+  - name: fos_deleted
+    type: boolean
+  - name: CapacityId
+    type: string
+  - name: Snapshot_CapacityId
+    type: string
+  - name: Type
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: CapacityMigrationStatus
+    type: string
+  - name: Snapshot_Date
+    type: date
+  - name: Description
+    type: string
+- schema: core
+  name: capacities
+  columns:
+  - name: CapacityId
+    type: string
+  - name: region
+    type: string
+  - name: users
+    type: array<string>
+  - name: fos_deleted
+    type: boolean
+  - name: admins
+    type: array<string>
+  - name: sku
+    type: string
+  - name: displayName
+    type: string
+  - name: fos_modified_at
+    type: timestamp
+  - name: state
+    type: string
+  - name: capacityUserAccessRight
+    type: string
+- schema: core
+  name: capacities_history
+  columns:
+  - name: capacityUserAccessRight
+    type: string
+  - name: displayName
+    type: string
+  - name: fos_modified_at
+    type: timestamp
+  - name: Snapshot_CapacityId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: state
+    type: string
+  - name: fos_deleted
+    type: boolean
+  - name: region
+    type: string
+  - name: sku
+    type: string
+  - name: admins
+    type: array<string>
+  - name: Snapshot_Date
+    type: date
+  - name: users
+    type: array<string>
+- schema: core
+  name: active_items_history
+  columns:
+  - name: Snapshot_Date
+    type: date
+  - name: type
+    type: string
+  - name: id
+    type: string
+  - name: capacityId
+    type: string
+  - name: Snapshot_id
+    type: string
+  - name: description
+    type: string
+  - name: creatorUserPrincipalName
+    type: string
+  - name: fos_deleted
+    type: boolean
+  - name: workspaceId
+    type: string
+  - name: fos_modified_at
+    type: timestamp
+  - name: Snapshot_workspaceId
+    type: string
+  - name: Snapshot_capacityId
+    type: string
+  - name: name
+    type: string
+  - name: lastUpdatedDate
+    type: string
+  - name: state
+    type: string
+- schema: core
+  name: workspaces
+  columns:
+  - name: IsReadOnly
+    type: boolean
+  - name: WorkspaceId
+    type: string
+  - name: Type
+    type: string
+  - name: fos_deleted
+    type: boolean
+  - name: CapacityMigrationStatus
+    type: string
+  - name: Description
+    type: string
+  - name: fos_modified_at
+    type: timestamp
+  - name: State
+    type: string
+  - name: IsOnDedicatedCapacity
+    type: boolean
+  - name: DomainId
+    type: string
+  - name: WorkspaceName
+    type: string
+  - name: HasWorkspaceLevelSettings
+    type: boolean
+  - name: CapacityId
+    type: string
+  - name: DefaultDatasetStorageFormat
+    type: string
+  - name: tags
+    type: array<struct<displayName:string,id:string>>
+- schema: core
+  name: workspace_tags
+  columns:
+  - name: WorkspaceId
+    type: string
+  - name: tagId
+    type: string
+  - name: displayName
+    type: string

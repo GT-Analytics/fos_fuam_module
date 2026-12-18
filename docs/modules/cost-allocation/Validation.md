@@ -26,7 +26,7 @@ Full suite of the repository at the time of writing: **153 tests, all passed** (
 
 * A `FakeSpark` object forwards `spark.sql(...)` to DuckDB. It removes `USING DELTA` and backticks and rewrites `ADD COLUMNS (...)` to `ADD COLUMN ...`; `spark.table`, `collect`, `USE` and temporary views behave as in Spark for what the notebooks use.
 * The cells run in order in one namespace. `%%configure` cells are skipped. `notebookutils.notebook.exit` ends the run and returns its JSON summary. The parameter cell can be overridden like a pipeline would do, and `date.today()` is fixed.
-* The tests create the source tables (`adm`, `capacity_metrics`, `cost`) with the exact columns the load reads. Two tests verify those columns against the **real** definitions: `table_definitions.snappy.parquet` of Admin Monitoring and the Cost Analysis semantic model.
+* The tests create the source tables (`core`, `adm`, `capacity_metrics`, `cost`) with the exact columns the load reads. Two tests verify those columns against the **real** definitions: the module-owned YAML table catalogs and the Cost Analysis semantic model.
 
 DuckDB is not Spark. To keep the SQL portable it is restricted to constructs both engines run the same way (no `QUALIFY`, `NULLIF` for divisions, `CAST(... AS STRING)`, explicit column lists, calendar rows generated in Python). Because the restriction is a belief, the same notebooks were also run on Spark and Delta and compared with DuckDB, see [Spark and Delta run](#spark-and-delta-run).
 

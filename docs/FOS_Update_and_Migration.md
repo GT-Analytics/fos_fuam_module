@@ -110,6 +110,15 @@ Workspace mode also rejects non-empty legacy Core inventory without a compatible
 
 ## 5. Deploy the reviewed payload and restore runtime settings
 
+### Core schema and table catalog migration
+
+Core inventory and history now belong to `core`, not `adm`. Before deploying updated writers to an existing installation, stop collection and move these tables from `adm` to `core` using Fabric Lakehouse Explorer:
+`active_items`, `active_items_history`, `capacities`, `capacities_history`, `capacity_regions`, `capacity_users`, `workspace_tags`, `workspaces`, and `workspaces_history`.
+Record row counts, column schemas, Delta identities and history before the move and verify them afterward. Spark cross-schema `ALTER TABLE ... RENAME TO` is not supported; do not replace the move with a destructive drop/recreate.
+Leave `staging`, `config`, and Admin Monitoring tables in their existing schemas. Initializers stop if a legacy Core table would otherwise be shadowed by a new empty `core` table.
+
+The versioned table source is now module-owned YAML, not Parquet. Publish the Core and Admin Monitoring catalogs together with the updated composer, deployment notebook, shared table runtime, initializers, dependent readers and Direct Lake bindings as one coordinated release. Single-module payload publishing alone does not publish shared deployment tooling. See [Manage table definitions](../how-to/How_to_manage_table_definitions.md).
+
 - [ ] Use the supported regular deployment notebook/workflow with the reviewed release and effective scope; follow the [update steps](../how-to/How_to_update_FOS.md#2-download-and-run-notebook).
 - [ ] For precomposed archives, verify `config`, `src`, and `data` belong to one release; scope is selected during composition, not reselected by the notebook.
 - [ ] Review deployment and initialization output for failures before running collection.
@@ -132,7 +141,7 @@ It imports no historical data or pipeline schedules, does not change existing sc
 
 These are **recommended checks**; deployment success alone is not acceptance.
 
-- [ ] Expected schemas/tables exist for selected modules; Core includes `adm.workspaces`, `adm.capacities`, and `adm.active_items`.
+- [ ] Expected schemas/tables exist for selected modules; Core includes `core.workspaces`, `core.capacities`, and `core.active_items`.
 - [ ] Retained history, representative row counts, keys, types, and date ranges match the approved baseline/migration expectation.
 - [ ] Restore source access and perform controlled loads in dependency order: Core/monitoring and costs before allocation, as applicable.
 - [ ] Inspect child activity/notebook outcomes and optional branch states, not just the parent pipeline result; verify source freshness and coverage.

@@ -31,14 +31,10 @@ def configure_core_mode(output_root, config, order, mode):
         (src / "Load_Items_E2E.DataPipeline" / "pipeline-content.json").read_text(encoding="utf-8")
     )
     copy_template = next(a for a in original["properties"]["activities"] if a["type"] == "Copy")
-    connection_name = "fos fabric-service-api workspace"
-    config["connections"].pop("pbi_connection")
+    connection_name = config["connections"]["fabric_connection"]
+    pbi_connection_name = config["connections"].pop("pbi_connection")
     config["connection_specs"].pop("pbi_connection")
-    config["connections"]["fabric_connection"] = connection_name
-    config["connection_specs"]["fabric_connection"]["base_url"] = "https://api.fabric.microsoft.com/v1"
-    old_connections = {"fos pbi-service-api admin", "fos fabric-service-api admin"}
-    order[:] = [entry for entry in order if entry["name"] not in old_connections]
-    order.insert(1, {"name": connection_name, "fos_id": fos_id(connection_name)})
+    order[:] = [entry for entry in order if entry["name"] != pbi_connection_name]
 
     def copy_activity(name, url, directory, filename, after=()):
         activity = copy.deepcopy(copy_template)

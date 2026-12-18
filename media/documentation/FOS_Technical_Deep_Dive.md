@@ -283,9 +283,9 @@ API/Source → Bronze (Raw JSON) → Silver (Transformed DataFrame) → Gold (De
 
 FOS uses two primary cloud connections for API authentication:
 
-**1. fos pbi-service-api admin**
+**1. fos pbi-service-api general**
 - **Type:** Web v2 Connection
-- **Base URL:** `https://api.powerbi.com/v1.0/myorg/admin`
+- **Base URL:** `https://api.powerbi.com/v1.0/myorg`
 - **Token Audience:** `https://analysis.windows.net/powerbi/api`
 - **Authentication:** Service Principal (Client ID + Secret)
 - **Used By:**
@@ -294,9 +294,9 @@ FOS uses two primary cloud connections for API authentication:
   - Load_Capacity_Refreshables_E2E
   - Load_Activities_E2E
 
-**2. fos fabric-service-api admin**
+**2. fos fabric-service-api general**
 - **Type:** Web v2 Connection
-- **Base URL:** `https://api.fabric.microsoft.com/v1/admin`
+- **Base URL:** `https://api.fabric.microsoft.com/v1`
 - **Token Audience:** `https://api.fabric.microsoft.com`
 - **Authentication:** Service Principal (Client ID + Secret)
 - **Used By:**
@@ -304,6 +304,10 @@ FOS uses two primary cloud connections for API authentication:
   - Load_Domains_E2E
   - Load_Git_Connections_E2E
   - Load_WidelyShared_* pipelines
+
+Admin activities include `admin/` in their relative URLs. Workspace-mode Core
+reuses the general Fabric connection with non-admin paths; permissions still
+depend on the connection identity and the requested endpoint.
 
 ### Pipeline Architecture
 
@@ -791,8 +795,8 @@ FOS uses the `Deploy_FOS.ipynb` notebook for automated deployment and updates.
 ```yaml
 workspace: "FOS"
 connections:
-  pbi_connection: fos pbi-service-api admin
-  fabric_connection: fos fabric-service-api admin
+  pbi_connection: fos pbi-service-api general
+  fabric_connection: fos fabric-service-api general
 
 fos_lakehouse_semantic_models:
   - FOS_Core_SM.SemanticModel

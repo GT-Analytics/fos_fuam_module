@@ -1,0 +1,91 @@
+name: Update FOS Table Definitions
+
+on:
+  workflow_dispatch:
+    inputs:
+      module_id:
+        description: Module with a table_src_config.yaml to extract
+        required: true
+        type: string
+        default: admin-monitoring
+      dry_run:
+        description: Export and validate only; do not open a review PR
+        type: boolean
+        default: true
+
+concurrency:
+  group: table-definitions-${{ github.ref }}-${{ inputs.module_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  extract:
+    runs-on: windows-latest
+    env:
+      MODULE_ID: ${{ inputs.module_id }}
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Validate module selection
+        shell: pwsh
+        run: |
+          if ($env:MODULE_ID -cnotmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') {
+            throw 'Module ID must be a lowercase kebab-case identifier.'
+          }
+          if (-not (Test-Path -LiteralPath "cicd\modules\$env:MODULE_ID\table_src_config.yaml" -PathType Leaf)) {
+            throw 'The selected module has no table source configuration.'
+          }
+
+      - name: Install metadata extraction dependencies
+        run: python -m pip install pyyaml azure-identity ms-fabric-cli
+
+      - name: Authenticate Fabric CLI
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          fab auth login -u "$env:AZURE_CLIENT_ID" -p "$env:AZURE_CLIENT_SECRET" --tenant "$env:AZURE_TENANT_ID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Extract and validate metadata only
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          python -m cicd.export_table_definitions --module "$env:MODULE_ID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish validated catalog for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: table-definitions-${{ inputs.module_id }}
+          path: data/modules/${{ inputs.module_id }}/table_definitions.yaml
+          if-no-files-found: error
+
+      - name: Open review PR (never deploy)
+        if: ${{ !inputs.dry_run }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: table-definitions/${{ github.ref_name }}/${{ inputs.module_id }}
+          add-paths: data/modules/${{ inputs.module_id }}/table_definitions.yaml
+          commit-message: 'chore: refresh ${{ inputs.module_id }} table definitions'
+          title: 'Review ${{ inputs.module_id }} Lakehouse table definitions'
+          body: |
+            Read-only metadata extraction from the module's configured source workspace.
+            Only the selected catalog is included. No rows were read and no Fabric items were deployed.
+            Review ownership, schema/table names, column order, type changes and deletions before merging.
+            Deployment remains a separate, explicit Deploy FOS from Repo or Deploy_FOS operation.

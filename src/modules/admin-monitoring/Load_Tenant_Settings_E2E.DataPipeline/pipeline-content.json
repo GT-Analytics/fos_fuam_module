@@ -58,11 +58,11 @@
                             "annotations": [],
                             "type": "RestResource",
                             "typeProperties": {
-                                "relativeUrl": "tenantsettings"
+                                "relativeUrl": "admin/tenantsettings"
                             },
                             "schema": [],
                             "externalReferences": {
-                                "connection": "c59bc6c1-79b8-3af7-a7ed-1007ac82e2b9"
+                                "connection": "4b96dc26-aa00-3d00-9ea8-3dea5dab6cc6"
                             }
                         }
                     },

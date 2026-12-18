@@ -10,6 +10,8 @@ import json
 import random
 import re
 import unittest
+
+import yaml
 from pathlib import Path
 
 try:
@@ -23,24 +25,24 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = REPO_ROOT / "src" / "modules" / "cost-allocation"
 INIT_NOTEBOOK = MODULE / "Init_Cost_Allocation_Lakehouse_Tables.Notebook" / "notebook-content.ipynb"
 LOAD_NOTEBOOK = MODULE / "Load_Cost_Allocation.Notebook" / "notebook-content.ipynb"
-FUAM_DEFINITIONS = REPO_ROOT / "data" / "modules" / "core" / "table_definitions.snappy.parquet"
+FUAM_DEFINITIONS = REPO_ROOT / "data" / "modules"
 FCA_MODEL = REPO_ROOT / "src" / "modules" / "cost-analysis" / "Cost_Analysis_Core_SM.SemanticModel" / "definition" / "tables"
 
 # The columns of the FUAM and FCA tables that the load reads. The synthetic tables have exactly these columns;
 # test_source_columns_exist_in_the_real_tables checks them against the real definitions.
 SOURCE_TABLES = {
-    "adm.capacities": {
+    "core.capacities": {
         "CapacityId": "STRING", "displayName": "STRING", "sku": "STRING", "region": "STRING",
         "state": "STRING", "fos_deleted": "BOOLEAN",
     },
-    "adm.workspaces": {
+    "core.workspaces": {
         "WorkspaceId": "STRING", "WorkspaceName": "STRING", "Type": "STRING", "State": "STRING", "DomainId": "STRING",
     },
-    "adm.active_items": {
+    "core.active_items": {
         "id": "STRING", "name": "STRING", "type": "STRING", "workspaceId": "STRING", "fos_deleted": "BOOLEAN",
     },
     "adm.domains_flatten": {"DomainId": "STRING", "MainDomainName": "STRING", "SubDomainName": "STRING"},
-    "adm.workspace_tags": {"WorkspaceId": "STRING", "tagId": "STRING", "displayName": "STRING"},
+    "core.workspace_tags": {"WorkspaceId": "STRING", "tagId": "STRING", "displayName": "STRING"},
     "capacity_metrics.capacity_metrics_by_item_by_operation_by_day": {
         "DateKey": "STRING", "CapacityId": "STRING", "WorkspaceId": "STRING", "ItemId": "STRING",
         "ItemKind": "STRING", "TotalCUs": "DOUBLE",
@@ -105,7 +107,7 @@ class AllocationWorld:
         self.con.execute("ATTACH ':memory:' AS FOS_Lakehouse")
         self.con.execute("USE FOS_Lakehouse")
         self.spark = FakeSpark(self.con)
-        for schema in ("adm", "capacity_metrics", "cost"):
+        for schema in ("core", "adm", "capacity_metrics", "cost"):
             self.con.execute(f"CREATE SCHEMA {schema}")
         for table, columns in SOURCE_TABLES.items():
             ddl = ", ".join(f"{name} {datatype}" for name, datatype in columns.items())
@@ -119,13 +121,13 @@ class AllocationWorld:
 
     # ---- FUAM side
     def fuam_capacity(self, capacity_id, name, sku="F64", region="West Europe", deleted=False):
-        self.con.execute("INSERT INTO adm.capacities VALUES (?, ?, ?, ?, 'Active', ?)", [capacity_id, name, sku, region, deleted])
+        self.con.execute("INSERT INTO core.capacities VALUES (?, ?, ?, ?, 'Active', ?)", [capacity_id, name, sku, region, deleted])
 
     def workspace(self, workspace_id, name, domain_id=None):
-        self.con.execute("INSERT INTO adm.workspaces VALUES (?, ?, 'Workspace', 'Active', ?)", [workspace_id, name, domain_id])
+        self.con.execute("INSERT INTO core.workspaces VALUES (?, ?, 'Workspace', 'Active', ?)", [workspace_id, name, domain_id])
 
     def item(self, item_id, name, workspace_id, item_type="Notebook"):
-        self.con.execute("INSERT INTO adm.active_items VALUES (?, ?, ?, ?, FALSE)", [item_id, name, item_type, workspace_id])
+        self.con.execute("INSERT INTO core.active_items VALUES (?, ?, ?, ?, FALSE)", [item_id, name, item_type, workspace_id])
 
     def consume(self, date_key, capacity_id, workspace_id, item_id, cu, kind="Notebook"):
         self.con.execute(
@@ -456,8 +458,8 @@ class AllocationScenarioTests(unittest.TestCase):
     def test_business_unit_comes_from_the_mapping_table_then_the_domain(self):
         world = shared_capacity_world()
         world.con.execute("INSERT INTO adm.domains_flatten VALUES ('d1', 'Finance Domain', 'Controlling')")
-        world.con.execute(f"UPDATE adm.workspaces SET DomainId = 'd1' WHERE WorkspaceId = '{WS1}'")
-        world.con.execute(f"INSERT INTO adm.workspace_tags VALUES ('{WS1}', 't1', 'prod'), ('{WS1}', 't2', 'finops')")
+        world.con.execute(f"UPDATE core.workspaces SET DomainId = 'd1' WHERE WorkspaceId = '{WS1}'")
+        world.con.execute(f"INSERT INTO core.workspace_tags VALUES ('{WS1}', 't1', 'prod'), ('{WS1}', 't2', 'finops')")
         world.init()
         world.con.execute(f"INSERT INTO allocation.config_workspace_mapping VALUES ('{WS2.upper()}', 'Sales BU', 'EMEA', 'CC-100', NULL)")
         world.load()
@@ -551,7 +553,7 @@ class AllocationScenarioTests(unittest.TestCase):
     def test_a_change_of_the_capacity_mapping_recomputes_the_whole_history(self):
         world = shared_capacity_world()
         world.load(reload_days=8)
-        world.con.execute("UPDATE adm.capacities SET displayName = 'renamed'")  # no longer matches the Azure resource
+        world.con.execute("UPDATE core.capacities SET displayName = 'renamed'")  # no longer matches the Azure resource
         summary = world.load(reload_days=8)
         self.assertEqual(summary["reloadFromDateKey"], 0)
         approx(self, world.scalar("SELECT COALESCE(SUM(AllocatedCost), 0) FROM allocation.fact_item_allocation_daily"), 0)
@@ -1328,12 +1330,13 @@ class SourceContractTests(unittest.TestCase):
                     self.assertIn(column, real[entity])
 
     def test_fuam_columns_exist_in_the_admin_monitoring_table_definitions(self):
-        try:
-            import pandas
-        except ImportError:
-            self.skipTest("pandas/pyarrow are not installed")
-        frame = pandas.read_parquet(FUAM_DEFINITIONS)
-        real = {name: set(group["Column_Name"]) for name, group in frame.groupby("Table_Name")}
+        real = {}
+        for module in ("core", "admin-monitoring"):
+            catalog = yaml.safe_load(
+                (FUAM_DEFINITIONS / module / "table_definitions.yaml").read_text(encoding="utf-8")
+            )
+            real.update({table["name"]: {column["name"] for column in table["columns"]}
+                         for table in catalog["tables"]})
         for table, columns in SOURCE_TABLES.items():
             schema, name = table.split(".")
             if schema == "cost":
@@ -1344,7 +1347,7 @@ class SourceContractTests(unittest.TestCase):
 
     def test_the_module_only_reads_the_declared_source_tables(self):
         source = self.notebook_code()
-        referenced = set(re.findall(r"\b(?:FROM|JOIN)\s+((?:adm|cost|capacity_metrics)\.\w+)", source))
+        referenced = set(re.findall(r"\b(?:FROM|JOIN)\s+((?:core|adm|cost|capacity_metrics)\.\w+)", source))
         self.assertEqual(referenced, set(SOURCE_TABLES))
 
     def test_the_notebooks_never_use_a_three_part_table_name(self):

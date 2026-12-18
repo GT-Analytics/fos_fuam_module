@@ -110,7 +110,7 @@ With Admin Monitoring deployed, run **`Load_FOS_Data_E2E`**:
 These are bounded source extraction windows, not a promise of unlimited historical recovery.
 Inspect child activities and notebook outputs: the orchestrator contains **Completed** dependencies, so a green parent status alone is not proof every source loaded.
 
-For **Core-only**, run `Load_PBI_Workspaces_E2E`, then `Load_Capacities_E2E`, then `Load_Items_E2E` manually for the initial collection.
+For **Core-only**, run the workspace-root **`Load_FOS_Core_E2E`** pipeline. It waits for Workspaces and Capacities to succeed before loading Active Items. Core tables are stored in the `core` schema.
 Do not separately start these pipelines when the Admin Monitoring orchestrator is already invoking them.
 
 ### B. Load costs

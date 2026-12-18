@@ -15,12 +15,13 @@ def ensure_collection_mode(spark, mode):
         return
     if mode == "workspace":
         for name in ("workspaces", "capacities", "active_items"):
-            table = f"FOS_Lakehouse.adm.{name}"
-            if spark.catalog.tableExists(table) and spark.table(table).take(1):
-                raise ValueError(
-                    "Workspace mode requires an empty Core inventory or a Lakehouse "
-                    "already initialized in workspace mode."
-                )
+            for schema in ("core", "adm"):
+                table = f"FOS_Lakehouse.{schema}.{name}"
+                if spark.catalog.tableExists(table) and spark.table(table).take(1):
+                    raise ValueError(
+                        "Workspace mode requires an empty Core inventory or a Lakehouse "
+                        "already initialized in workspace mode."
+                    )
     spark.createDataFrame([(mode,)], "mode STRING").write.format("delta").saveAsTable(marker)
 
 
@@ -86,7 +87,7 @@ def item_rows(spark, raw_directory, empty_scope):
         | (F.col("workspaceId").isNotNull() & (F.upper("workspaceId") != F.col("_workspace")))
     ).take(1):
         raise ValueError("An item snapshot does not match its workspace filename")
-    workspaces = spark.table("FOS_Lakehouse.adm.workspaces").select(
+    workspaces = spark.table("FOS_Lakehouse.core.workspaces").select(
         F.col("WorkspaceId").alias("_workspace"), F.col("CapacityId").alias("_capacity")
     )
     return items.join(workspaces, "_workspace", "left").select(
@@ -122,7 +123,7 @@ def merge_inventory(spark, name, rows, key):
 
     if rows.where(F.col(key).isNull()).take(1):
         raise ValueError(f"Core {name} snapshot contains a null {key}")
-    table = f"FOS_Lakehouse.adm.{name}"
+    table = f"FOS_Lakehouse.core.{name}"
     rows = rows.dropDuplicates([key]).withColumn(
         "fos_modified_at", F.current_timestamp()
     ).withColumn("fos_deleted", F.lit(False))
@@ -160,9 +161,9 @@ def collect_snapshot(spark, entity, raw_directory, run_id, include_details=False
     if entity == "workspaces":
         spark.sql("""
             SELECT WorkspaceId, tag.id AS tagId, tag.displayName AS displayName
-            FROM FOS_Lakehouse.adm.workspaces
+            FROM FOS_Lakehouse.core.workspaces
             LATERAL VIEW EXPLODE(tags) exploded AS tag
-        """).write.mode("overwrite").format("delta").saveAsTable("FOS_Lakehouse.adm.workspace_tags")
+        """).write.mode("overwrite").format("delta").saveAsTable("FOS_Lakehouse.core.workspace_tags")
     spark.createDataFrame(
         [(run_id, entity, "workspace", count, include_details)],
         "run_id STRING,entity STRING,mode STRING,row_count LONG,capacity_details BOOLEAN",

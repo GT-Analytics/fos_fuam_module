@@ -4,8 +4,9 @@
 
 Core can also run without tenant administrator rights. Select
 `modules_to_deploy = "core"` and `core_api_mode = "workspace"` during deployment.
-The workspace-mode pipelines use a separate **fos fabric-service-api workspace**
-connection against the Fabric Core APIs. Its identity determines which workspaces
+The workspace-mode pipelines use the reusable **fos fabric-service-api general**
+connection rooted at `https://api.fabric.microsoft.com/v1`, without `admin` in the
+base URL. Admin-mode activities add `admin/` in their relative paths. Its identity determines which workspaces
 and items can be collected; it does not use the notebook owner's identity for API
 calls. Workspace Viewer suffices for listing items. Capacity details are opt-in
 and need additional Capacity Admin/Contributor rights.

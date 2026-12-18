@@ -1,0 +1,1575 @@
+schema_version: 1
+lakehouse: FOS_Lakehouse
+tables:
+- schema: adm
+  name: semantic_model_content_types
+  columns:
+  - name: ContentProviderType
+    type: string
+  - name: MappedName
+    type: string
+  - name: IsIncludedInOptimizationModule
+    type: boolean
+  - name: IsDefaultSemanticModel
+    type: boolean
+- schema: adm
+  name: semantic_model_bpa_rule_catalog
+  columns:
+  - name: RuleId
+    type: bigint
+  - name: Category
+    type: string
+  - name: WithDependency
+    type: boolean
+  - name: Scope
+    type: string
+  - name: Severity
+    type: string
+  - name: ImpactArea
+    type: string
+  - name: RuleName
+    type: string
+  - name: Description
+    type: string
+  - name: URL
+    type: string
+- schema: adm
+  name: eventhouses
+  columns:
+  - name: CreatedById
+    type: string
+  - name: State
+    type: string
+  - name: EventhouseId
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: tags
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: Name
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: Description
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: folderId
+    type: string
+  - name: relations
+    type: string
+- schema: adm
+  name: gateway_logs_inventory
+  columns:
+  - name: GatewayID
+    type: string
+  - name: Date
+    type: date
+  - name: path
+    type: string
+  - name: name
+    type: string
+  - name: size
+    type: bigint
+  - name: Type
+    type: string
+  - name: Category
+    type: string
+- schema: adm
+  name: item_users
+  columns:
+  - name: DisplayName
+    type: string
+  - name: ItemName
+    type: string
+  - name: UserType
+    type: string
+  - name: ItemType
+    type: string
+  - name: GraphId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: ItemId
+    type: string
+  - name: Identifier
+    type: string
+  - name: AccessRight
+    type: string
+  - name: EmailAddress
+    type: string
+  - name: PrincipalType
+    type: string
+- schema: adm
+  name: aggregated_activities_last_30days
+  columns:
+  - name: fos_item_id
+    type: string
+  - name: CreationDate
+    type: date
+  - name: ObjectType
+    type: string
+  - name: Experience
+    type: string
+  - name: CapacityId
+    type: string
+  - name: CreationDateKey
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: CountOfActivities
+    type: bigint
+  - name: ItemId
+    type: string
+  - name: fos_activity_status
+    type: string
+  - name: CreationHour
+    type: string
+  - name: fos_item_kind
+    type: string
+  - name: ResultStatus
+    type: string
+  - name: DistinctCountOfUsers
+    type: bigint
+  - name: IsSuccess
+    type: boolean
+  - name: Activity
+    type: string
+  - name: Workload
+    type: string
+  - name: GatewayId
+    type: string
+- schema: adm
+  name: calendar
+  columns:
+  - name: IsPreviousMonth
+    type: int
+  - name: DayOfWeekNum
+    type: int
+  - name: DayOfWeek
+    type: string
+  - name: Month
+    type: int
+  - name: Day
+    type: int
+  - name: Year
+    type: int
+  - name: IsInLast30Days
+    type: int
+  - name: WeekOfYear
+    type: int
+  - name: IsPreviousYear
+    type: int
+  - name: IsCurrentYear
+    type: int
+  - name: IsInLast14Days
+    type: int
+  - name: YearMonth
+    type: string
+  - name: Date
+    type: string
+  - name: DateKey
+    type: string
+  - name: IsCurrentQuarter
+    type: int
+  - name: IsCurrentMonth
+    type: int
+  - name: Date2Key
+    type: date
+- schema: adm
+  name: capacity_refreshable_times
+  columns:
+  - name: Time
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: ItemId
+    type: string
+- schema: adm
+  name: dashboards
+  columns:
+  - name: Name
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: tiles
+    type: string
+  - name: tags
+    type: string
+  - name: DashboardId
+    type: string
+- schema: adm
+  name: capacity_refreshables
+  columns:
+  - name: IsRefreshEnabled
+    type: boolean
+  - name: ItemName
+    type: string
+  - name: CapacityId
+    type: string
+  - name: LocalTimeZoneId
+    type: string
+  - name: ItemId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: Kind
+    type: string
+- schema: adm
+  name: git_connections
+  columns:
+  - name: repositoryName
+    type: string
+  - name: workspaceId
+    type: string
+  - name: gitProviderType
+    type: string
+- schema: adm
+  name: widelyshared_publishtoweb
+  columns:
+  - name: TransferDateTime
+    type: timestamp
+  - name: item_displayName
+    type: string
+  - name: TransferDate
+    type: date
+  - name: shareType
+    type: string
+  - name: sharer_displayName
+    type: string
+  - name: sharer_emailAddress
+    type: string
+  - name: sharer_principalType
+    type: string
+  - name: sharer_graphId
+    type: string
+  - name: sharer_identifier
+    type: string
+  - name: ItemId
+    type: string
+  - name: artifactType
+    type: string
+  - name: accessRight
+    type: string
+- schema: adm
+  name: warehouses
+  columns:
+  - name: ModifiedDateTime
+    type: string
+  - name: Name
+    type: string
+  - name: WarehouseId
+    type: string
+  - name: relations
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: ModifiedDate
+    type: string
+  - name: tags
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: ConfiguredById
+    type: string
+- schema: adm
+  name: workspace_monitoring_reports
+  columns:
+  - name: SemanticModelId
+    type: string
+  - name: ReportId
+    type: string
+  - name: KQLDatabaseName
+    type: string
+  - name: KQLDatabaseId
+    type: string
+  - name: ReportName
+    type: string
+  - name: WorkspaceId
+    type: string
+- schema: adm
+  name: delegated_tenant_settings_overrides
+  columns:
+  - name: settingName
+    type: string
+  - name: title
+    type: string
+  - name: TransferDateTime
+    type: timestamp
+  - name: canSpecifySecurityGroups
+    type: boolean
+  - name: OverrideId
+    type: string
+  - name: TransferDate
+    type: date
+  - name: CapacityId
+    type: string
+  - name: tenantSettingGroup
+    type: string
+  - name: delegatedFrom
+    type: string
+  - name: enabled
+    type: boolean
+- schema: adm
+  name: pipelines
+  columns:
+  - name: ModifiedById
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: Description
+    type: string
+  - name: Name
+    type: string
+  - name: relations
+    type: string
+  - name: PipelineId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: CreatedById
+    type: string
+  - name: tags
+    type: string
+  - name: datasourceUsages
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: State
+    type: string
+  - name: folderId
+    type: string
+- schema: adm
+  name: semantic_model_vertipaq_relationships
+  columns:
+  - name: UsedSize
+    type: bigint
+  - name: State
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: ModifiedTime
+    type: timestamp
+  - name: FromObject
+    type: string
+  - name: SemanticModelRunKey
+    type: string
+  - name: RelyOnReferentialIntegrity
+    type: boolean
+  - name: Active
+    type: boolean
+  - name: FromColumn
+    type: string
+  - name: CrossFilteringBehavior
+    type: string
+  - name: JoinOnDateBehavior
+    type: string
+  - name: ToObject
+    type: string
+  - name: ToColumn
+    type: string
+  - name: SemanticModelId
+    type: string
+  - name: FromTable
+    type: string
+  - name: RunId
+    type: bigint
+  - name: ToTable
+    type: string
+  - name: Multiplicity
+    type: string
+  - name: SecurityFilteringBehavior
+    type: string
+  - name: RelationshipName
+    type: string
+- schema: capacity_metrics
+  name: capacity_metrics_by_item_kind_by_day
+  columns:
+  - name: WorkspaceId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: SuccessOperationCount
+    type: bigint
+  - name: RejectedOperationCount
+    type: bigint
+  - name: DurationInSec
+    type: double
+  - name: DateKey
+    type: string
+  - name: UserCount
+    type: bigint
+  - name: CancelledOperationCount
+    type: bigint
+  - name: ItemKind
+    type: string
+  - name: Date
+    type: timestamp
+  - name: OperationCount
+    type: bigint
+  - name: TotalCUs
+    type: double
+  - name: InvalidOperationCount
+    type: bigint
+  - name: ThrottlingInMin
+    type: double
+  - name: FailureOperationCount
+    type: bigint
+- schema: adm
+  name: capacity_refreshable_days
+  columns:
+  - name: ItemId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: Day
+    type: string
+  - name: WorkspaceId
+    type: string
+- schema: adm
+  name: kql_databases
+  columns:
+  - name: KQLDatabaseId
+    type: string
+  - name: extendedProperties.IngestionServiceUri
+    type: string
+  - name: tags
+    type: string
+  - name: createdBy
+    type: string
+  - name: State
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: lastUpdatedDate
+    type: string
+  - name: relations
+    type: string
+  - name: Name
+    type: string
+  - name: extendedProperties.Region
+    type: string
+  - name: createdDate
+    type: string
+  - name: modifiedBy
+    type: string
+  - name: createdById
+    type: string
+  - name: extendedProperties.KustoDatabaseType
+    type: string
+  - name: modifiedById
+    type: string
+  - name: extendedProperties.QueryServiceUri
+    type: string
+  - name: Description
+    type: string
+  - name: folderId
+    type: string
+- schema: capacity_metrics
+  name: capacity_metrics_item_size_by_day
+  columns:
+  - name: ItemId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: ItemKind
+    type: string
+  - name: ItemSize
+    type: double
+  - name: DateKey
+    type: string
+  - name: Date
+    type: timestamp
+  - name: WorkspaceId
+    type: string
+- schema: adm
+  name: semantic_model_analyzer_runs
+  columns:
+  - name: TotalSize
+    type: bigint
+  - name: SemanticModelRunKey
+    type: string
+  - name: HierarchySize
+    type: bigint
+  - name: UserHierarchySize
+    type: bigint
+  - name: DictionarySize
+    type: bigint
+  - name: DataSize
+    type: bigint
+  - name: WorkspaceId
+    type: string
+  - name: CompatibilityLevel
+    type: bigint
+  - name: SemanticModelId
+    type: string
+  - name: RunName
+    type: string
+  - name: RelationshipSize
+    type: bigint
+  - name: AnalyzerMode
+    type: string
+  - name: TableCount
+    type: bigint
+  - name: RunId
+    type: bigint
+  - name: RunTimestamp
+    type: timestamp
+- schema: adm
+  name: dataflow_datasources
+  columns:
+  - name: datasourceInstanceId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: DataflowId
+    type: string
+- schema: adm
+  name: calendar_timepoints
+  columns:
+  - name: Hour
+    type: timestamp
+  - name: Date
+    type: date
+  - name: TimePoint
+    type: timestamp
+- schema: adm
+  name: reports
+  columns:
+  - name: format
+    type: string
+  - name: OriginalReportObjectId
+    type: string
+  - name: SemanticModelId
+    type: string
+  - name: ModifiedDateTime
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: CreatedById
+    type: string
+  - name: description
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: ReportType
+    type: string
+  - name: AppId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: users
+    type: string
+  - name: SemanticModelWorkspaceId
+    type: string
+  - name: ReportId
+    type: string
+  - name: Name
+    type: string
+  - name: tags
+    type: string
+  - name: sensitivityLabel.labelId
+    type: string
+  - name: folderId
+    type: string
+- schema: adm
+  name: workspaces_scanned_users
+  columns:
+  - name: GraphId
+    type: string
+  - name: PrincipalType
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: UserType
+    type: string
+  - name: Identifier
+    type: string
+  - name: GroupUserAccessRight
+    type: string
+- schema: adm
+  name: ml_models
+  columns:
+  - name: State
+    type: string
+  - name: tags
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: CreatedById
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: Name
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: MLModelId
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: Description
+    type: double
+- schema: adm
+  name: reflexes
+  columns:
+  - name: tags
+    type: string
+  - name: Description
+    type: string
+  - name: extendedProperties.Version
+    type: string
+  - name: Name
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: ReflexId
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: State
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: extendedProperties.Aria.DocumentId
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: CreatedById
+    type: string
+  - name: relations
+    type: string
+  - name: folderId
+    type: string
+- schema: adm
+  name: audit_latest_available_fos_version
+  columns:
+  - name: current_fos_version
+    type: string
+  - name: major_version
+    type: bigint
+  - name: build_version
+    type: bigint
+  - name: last_check_timestamp
+    type: timestamp
+  - name: minor_version
+    type: bigint
+- schema: adm
+  name: notebooks
+  columns:
+  - name: Description
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: CreatedById
+    type: string
+  - name: relations
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: tags
+    type: string
+  - name: extendedProperties.TemporarySource
+    type: string
+  - name: Name
+    type: string
+  - name: State
+    type: string
+  - name: NotebookId
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: extendedProperties.AutoBindingLakehouse
+    type: string
+  - name: folderId
+    type: string
+  - name: datasourceUsages
+    type: string
+- schema: adm
+  name: widelyshared_organization_links
+  columns:
+  - name: sharer_displayName
+    type: string
+  - name: sharer_identifier
+    type: string
+  - name: sharer_graphId
+    type: string
+  - name: item_displayName
+    type: string
+  - name: ItemId
+    type: string
+  - name: TransferDate
+    type: date
+  - name: sharer_emailAddress
+    type: string
+  - name: artifactType
+    type: string
+  - name: TransferDateTime
+    type: timestamp
+  - name: shareType
+    type: string
+  - name: sharer_principalType
+    type: string
+  - name: accessRight
+    type: string
+- schema: adm
+  name: dataflows
+  columns:
+  - name: Name
+    type: string
+  - name: relations
+    type: string
+  - name: tags
+    type: string
+  - name: upstreamDataflows
+    type: string
+  - name: DataflowId
+    type: string
+  - name: Generation
+    type: double
+  - name: datasourceUsages
+    type: string
+  - name: ModifiedDateTime
+    type: string
+  - name: description
+    type: string
+  - name: WorkspaceId
+    type: string
+- schema: adm
+  name: workspaces_scanned_users_history
+  columns:
+  - name: GraphId
+    type: string
+  - name: Snapshot_Date
+    type: date
+  - name: PrincipalType
+    type: string
+  - name: UserType
+    type: string
+  - name: Snapshot_WorkspaceId
+    type: string
+  - name: Identifier
+    type: string
+  - name: GroupUserAccessRight
+    type: string
+  - name: WorkspaceId
+    type: string
+- schema: adm
+  name: lakehouses
+  columns:
+  - name: Name
+    type: string
+  - name: Description
+    type: string
+  - name: extendedProperties.DefaultSchema
+    type: string
+  - name: State
+    type: string
+  - name: datasourceUsages
+    type: string
+  - name: LakehouseId
+    type: string
+  - name: CreatedById
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: relations
+    type: string
+  - name: extendedProperties.DwProperties
+    type: string
+  - name: extendedProperties.OneLakeTablesPath
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: tags
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: extendedProperties.OneLakeFilesPath
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: folderId
+    type: string
+- schema: adm
+  name: datasource_instances
+  columns:
+  - name: fos_datasourceKind
+    type: string
+  - name: connectionDetails.extensionDataSourcePath
+    type: string
+  - name: connectionDetails.account
+    type: string
+  - name: connectionDetails.sharePointSiteUrl
+    type: string
+  - name: connectionDetails.url
+    type: string
+  - name: connectionDetails.path
+    type: string
+  - name: FOS_ConnectionString
+    type: string
+  - name: DatasourceType
+    type: string
+  - name: GatewayId
+    type: string
+  - name: DatasourceId
+    type: string
+  - name: connectionDetails.extensionDataSourceKind
+    type: string
+  - name: connectionDetails.database
+    type: string
+  - name: connectionDetails.server
+    type: string
+  - name: connectionDetails.domain
+    type: string
+- schema: adm
+  name: capacity_refreshable_details
+  columns:
+  - name: ItemId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: Status
+    type: string
+  - name: LastRefreshStartHour
+    type: string
+  - name: LastRefreshEndHour
+    type: string
+  - name: LastRefreshStartDate
+    type: date
+  - name: LastRefreshStartTime
+    type: timestamp
+  - name: LastRefreshEndDate
+    type: date
+  - name: ItemName
+    type: string
+  - name: LastRefreshStartDateKey
+    type: string
+  - name: DurationInSeconds
+    type: bigint
+  - name: RequestId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: LastRefreshEndTime
+    type: timestamp
+  - name: RefreshType
+    type: string
+- schema: adm
+  name: audit_activity_log_anonymization
+  columns:
+  - name: type
+    type: string
+  - name: activity_days_in_scope
+    type: bigint
+  - name: data_retention_time_in_days
+    type: bigint
+  - name: algorithm
+    type: string
+  - name: timestamp
+    type: timestamp
+  - name: affected_objects
+    type: string
+  - name: affected_object
+    type: string
+  - name: anonymize_after_days
+    type: bigint
+  - name: reason
+    type: string
+- schema: adm
+  name: capacity_refreshable_summaries
+  columns:
+  - name: ConsideredEndDate
+    type: date
+  - name: ConsideredStartDate
+    type: date
+  - name: WorkspaceId
+    type: string
+  - name: RefreshMedianDuration
+    type: double
+  - name: ItemId
+    type: string
+  - name: CapacityId
+    type: string
+  - name: ConsideredStartTime
+    type: timestamp
+  - name: RefreshAverageDuration
+    type: double
+  - name: ItemName
+    type: string
+  - name: ConsideredEndTime
+    type: timestamp
+  - name: RefreshCount
+    type: bigint
+  - name: ConsideredStartDateKey
+    type: string
+  - name: ConsiderationDurationSeconds
+    type: bigint
+- schema: adm
+  name: domains_flatten
+  columns:
+  - name: OriginalDomainName
+    type: string
+  - name: DomainContributorsScope
+    type: string
+  - name: DomainId
+    type: string
+  - name: OriginalParentDomainId
+    type: string
+  - name: IsSubDomain
+    type: int
+  - name: MainDomainName
+    type: string
+  - name: SubDomainName
+    type: string
+- schema: adm
+  name: audit_granted_ws_access_for_analyzer
+  columns:
+  - name: workspace_id
+    type: string
+  - name: reason
+    type: string
+  - name: entity
+    type: string
+  - name: principal_type
+    type: string
+  - name: timestamp
+    type: timestamp
+  - name: access_right
+    type: string
+- schema: adm
+  name: tenant_settings
+  columns:
+  - name: TransferDate
+    type: date
+  - name: enabled
+    type: boolean
+  - name: tenantSettingGroup
+    type: string
+  - name: canSpecifySecurityGroups
+    type: boolean
+  - name: settingName
+    type: string
+  - name: delegateToDomain
+    type: boolean
+  - name: delegateToWorkspace
+    type: boolean
+  - name: TransferDateTime
+    type: timestamp
+  - name: title
+    type: string
+  - name: delegateToCapacity
+    type: boolean
+  - name: enabledSecurityGroups
+    type: array<struct<graphId:string,name:string>>
+  - name: properties
+    type: array<struct<name:string,type:string,value:string>>
+- schema: adm
+  name: semantic_models
+  columns:
+  - name: upstreamDataflows
+    type: string
+  - name: refreshSchedule.localTimeZoneId
+    type: string
+  - name: SemanticModelId
+    type: string
+  - name: isEffectiveIdentityRolesRequired
+    type: boolean
+  - name: WorkspaceId
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: refreshSchedule.enabled
+    type: boolean
+  - name: ContentProviderType
+    type: string
+  - name: description
+    type: string
+  - name: directQueryRefreshSchedule.localTimeZoneId
+    type: string
+  - name: Name
+    type: string
+  - name: refreshSchedule.notifyOption
+    type: string
+  - name: ConfiguredById
+    type: string
+  - name: tags
+    type: string
+  - name: isEffectiveIdentityRequired
+    type: boolean
+  - name: StorageMode
+    type: string
+  - name: directQueryRefreshSchedule.frequency
+    type: double
+  - name: folderId
+    type: string
+- schema: adm
+  name: semantic_model_bpa_results
+  columns:
+  - name: ObjectName
+    type: string
+  - name: SemanticModelRunKey
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: RuleId
+    type: bigint
+  - name: Timestamp
+    type: timestamp
+  - name: SemanticModelId
+    type: string
+  - name: RunName
+    type: string
+  - name: Scope
+    type: string
+  - name: RunId
+    type: bigint
+- schema: adm
+  name: tenant_settings_enabled_security_groups
+  columns:
+  - name: TransferDateTime
+    type: timestamp
+  - name: name
+    type: string
+  - name: settingName
+    type: string
+  - name: graphId
+    type: string
+- schema: capacity_metrics
+  name: capacity_metrics_by_timepoint
+  columns:
+  - name: BackgroundNonBillablePercentage
+    type: double
+  - name: TotalCUs
+    type: double
+  - name: BackgroundRejectionPercentage
+    type: double
+  - name: InteractivePercentage
+    type: double
+  - name: BackgroundPercentage
+    type: double
+  - name: CarryOverCumulativePercentage
+    type: double
+  - name: OverageReferenceLine
+    type: bigint
+  - name: CarryOverAddedPercentage
+    type: double
+  - name: InteractiveRejectionPercentage
+    type: double
+  - name: AutoscalePercentage
+    type: double
+  - name: TimePoint
+    type: timestamp
+  - name: InteractiveRejectionThreshold
+    type: bigint
+  - name: InteractiveDelayPercentage
+    type: double
+  - name: ExpectedBurndownInMin
+    type: double
+  - name: BackgroundRejectionThreshold
+    type: bigint
+  - name: CarryOverBurndownPercentage
+    type: double
+  - name: CULimitPercentage
+    type: bigint
+  - name: CapacityId
+    type: string
+  - name: TotalCUUsagePercentage
+    type: double
+  - name: InteractiveNonBillablePercentage
+    type: double
+  - name: SKUCUByTimePoint
+    type: bigint
+- schema: adm
+  name: semantic_model_datasources
+  columns:
+  - name: datasourceInstanceId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: SemanticModelId
+    type: string
+- schema: adm
+  name: eventstreams
+  columns:
+  - name: LastUpdatedDateTime
+    type: string
+  - name: Name
+    type: string
+  - name: extendedProperties.RetentionTimeInDays
+    type: double
+  - name: extendedProperties.EnableEventStreamApiV2
+    type: double
+  - name: WorkspaceId
+    type: string
+  - name: relations
+    type: string
+  - name: CreatedById
+    type: string
+  - name: Description
+    type: string
+  - name: extendedProperties.ThroughputLevel
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: tags
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: extendedProperties.EnableSchemaAssociation
+    type: double
+  - name: LastUpdatedDate
+    type: string
+  - name: EventstreamId
+    type: string
+  - name: extendedProperties.EventStreamVersion
+    type: string
+  - name: State
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: folderId
+    type: string
+  - name: datasourceUsages
+    type: string
+- schema: capacity_metrics
+  name: capacity_metrics_by_item_by_operation_by_day
+  columns:
+  - name: InvalidOperationCount
+    type: bigint
+  - name: Date
+    type: timestamp
+  - name: ThrottlingInMin
+    type: double
+  - name: OperationCount
+    type: bigint
+  - name: SuccessOperationCount
+    type: bigint
+  - name: OperationName
+    type: string
+  - name: FailureOperationCount
+    type: bigint
+  - name: DurationInSec
+    type: double
+  - name: ItemKind
+    type: string
+  - name: CapacityId
+    type: string
+  - name: UserCount
+    type: bigint
+  - name: WorkspaceId
+    type: string
+  - name: TotalCUs
+    type: double
+  - name: RejectedOperationCount
+    type: bigint
+  - name: ItemId
+    type: string
+  - name: CancelledOperationCount
+    type: bigint
+  - name: DateKey
+    type: string
+- schema: adm
+  name: activities
+  columns:
+  - name: FolderDisplayName
+    type: string
+  - name: DataflowType
+    type: string
+  - name: CapacityUsers
+    type: string
+  - name: PaginatedReportDataSources
+    type: string
+  - name: ImportSource
+    type: string
+  - name: OrgAppPermission
+    type: string
+  - name: DeploymentPipelineAccesses
+    type: string
+  - name: OrganizationalGalleryItemId
+    type: bigint
+  - name: RefreshType
+    type: string
+  - name: UserId
+    type: string
+  - name: Id
+    type: string
+  - name: Schedules
+    type: string
+  - name: TemplateAppObjectId
+    type: string
+  - name: TemplateAppIsInstalledWithAutomation
+    type: boolean
+  - name: TenantAdminFeatureSwitches
+    type: string
+  - name: SwitchState
+    type: string
+  - name: DataConnectivityMode
+    type: string
+  - name: DatasourceId
+    type: string
+  - name: GatewayClustersObjectIds
+    type: string
+  - name: ExportEventStartDateTimeParameter
+    type: string
+  - name: DeploymentPipelineObjectId
+    type: string
+  - name: ExternalResource
+    type: string
+  - name: DashboardName
+    type: string
+  - name: ItemName
+    type: string
+  - name: UserType
+    type: bigint
+  - name: AppId
+    type: string
+  - name: IncludeSubartifacts
+    type: boolean
+  - name: SubfolderObjectId
+    type: string
+  - name: DeploymentPipelineDisplayName
+    type: string
+  - name: ResultStatus
+    type: string
+  - name: SubfolderId
+    type: bigint
+  - name: CustomVisualAccessTokenSiteUri
+    type: string
+  - name: DistributionMethod
+    type: string
+  - name: SharingInformation
+    type: string
+  - name: RequestId
+    type: string
+  - name: GatewayType
+    type: string
+  - name: ArtifactKind
+    type: string
+  - name: FolderAccessRequests
+    type: string
+  - name: CreationDate
+    type: date
+  - name: DeploymentPipelineStageOrder
+    type: bigint
+  - name: IsTenantAdminApi
+    type: boolean
+  - name: CapacityName
+    type: string
+  - name: RequiredWorkspaces
+    type: string
+  - name: ImportType
+    type: string
+  - name: ExportedArtifactInfo
+    type: string
+  - name: TemplatePackageName
+    type: string
+  - name: PackageId
+    type: bigint
+  - name: DatasourceDetails
+    type: boolean
+  - name: Workload
+    type: string
+  - name: RefreshEnforcementPolicy
+    type: bigint
+  - name: ReportMobileLayoutAction
+    type: string
+  - name: Lineage
+    type: boolean
+  - name: CapacityId
+    type: string
+  - name: DataflowRefreshScheduleType
+    type: string
+  - name: Datasets
+    type: string
+  - name: DataflowName
+    type: string
+  - name: ImportDisplayName
+    type: string
+  - name: DatasourceInformations
+    type: string
+  - name: Activity
+    type: string
+  - name: OwningAppContext
+    type: string
+  - name: IsUpdateAppActivity
+    type: boolean
+  - name: GatewayStatus
+    type: string
+  - name: TenantAdminFeatureSwitchProperties
+    type: string
+  - name: RecordType
+    type: bigint
+  - name: WorkSpaceName
+    type: string
+  - name: ReportId
+    type: string
+  - name: ObjectType
+    type: string
+  - name: DomainId
+    type: string
+  - name: AppName
+    type: string
+  - name: GatewayId
+    type: string
+  - name: ModelsSnapshots
+    type: string
+  - name: CreationHour
+    type: string
+  - name: ArtifactAccessRequestInfo
+    type: string
+  - name: Operation
+    type: string
+  - name: CopiedReportId
+    type: string
+  - name: IsTemplateAppFromMarketplace
+    type: boolean
+  - name: GitIntegrationRequest
+    type: string
+  - name: SubscriptionDetails
+    type: string
+  - name: GatewayClusterId
+    type: string
+  - name: ObjectId
+    type: string
+  - name: HasFullReportAttachment
+    type: boolean
+  - name: ObjectDisplayName
+    type: string
+  - name: SubscribeeInformation
+    type: string
+  - name: ExportEventEndDateTimeParameter
+    type: string
+  - name: AggregatedWorkspaceInformation
+    type: string
+  - name: ArtifactName
+    type: string
+  - name: CreationTime
+    type: string
+  - name: UserAgent
+    type: string
+  - name: SubfolderName
+    type: string
+  - name: GatewayName
+    type: string
+  - name: TemplateAppOwnerTenantObjectId
+    type: string
+  - name: ActivityId
+    type: string
+  - name: ArtifactId
+    type: string
+  - name: DeploymentPipelineId
+    type: bigint
+  - name: CopiedReportName
+    type: string
+  - name: OrganizationalGalleryItemDisplayName
+    type: string
+  - name: FolderObjectId
+    type: string
+  - name: AppReportId
+    type: string
+  - name: DatasetId
+    type: string
+  - name: WorkspacesSemicolonDelimitedList
+    type: string
+  - name: ItemsCount
+    type: string
+  - name: ExternalSubscribeeInformation
+    type: string
+  - name: ClientIP
+    type: string
+  - name: TemplateAppVersion
+    type: string
+  - name: TemplateAppFolderObjectId
+    type: string
+  - name: SharingAction
+    type: string
+  - name: DatasourceObjectIds
+    type: string
+  - name: IncludeExpressions
+    type: boolean
+  - name: Experience
+    type: string
+  - name: OrganizationId
+    type: string
+  - name: DatasetName
+    type: string
+  - name: SharingScope
+    type: string
+  - name: ReportName
+    type: string
+  - name: TileText
+    type: string
+  - name: CustomVisualAccessTokenResourceId
+    type: string
+  - name: CapacityState
+    type: string
+  - name: OrganizationalGalleryItemPublishTime
+    type: string
+  - name: CreationMinute
+    type: string
+  - name: GatewayClusterDatasources
+    type: string
+  - name: SubscriptionSchedule
+    type: string
+  - name: UserInformation
+    type: string
+  - name: LastRefreshTime
+    type: string
+  - name: ModelId
+    type: string
+  - name: IsSuccess
+    type: boolean
+  - name: CredentialSetupMode
+    type: string
+  - name: ExcludePersonalWorkspaces
+    type: boolean
+  - name: DashboardId
+    type: string
+  - name: BillingType
+    type: bigint
+  - name: DeploymentPipelineOperationId
+    type: string
+  - name: WorkspaceAccessList
+    type: string
+  - name: TargetWorkspaceId
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: Monikers
+    type: string
+  - name: ItemId
+    type: string
+  - name: ExportedArtifactDownloadInfo
+    type: string
+  - name: UpdateDatasourcesRequest
+    type: string
+  - name: CreationDateKey
+    type: string
+  - name: DataflowId
+    type: string
+  - name: ConsumptionMethod
+    type: string
+  - name: ReportType
+    type: string
+  - name: ImportId
+    type: string
+  - name: UserKey
+    type: string
+  - name: ModelSettings
+    type: string
+  - name: GatewayClusters
+    type: string
+- schema: adm
+  name: semantic_model_vertipaq_tables
+  columns:
+  - name: Hidden
+    type: boolean
+  - name: HierarchySize
+    type: bigint
+  - name: Columns
+    type: bigint
+  - name: RefreshPolicy
+    type: boolean
+  - name: WorkspaceId
+    type: string
+  - name: RowCount
+    type: bigint
+  - name: Type
+    type: string
+  - name: DataSize
+    type: bigint
+  - name: RunId
+    type: bigint
+  - name: Name
+    type: string
+  - name: DataCategory
+    type: string
+  - name: TotalSize
+    type: bigint
+  - name: SemanticModelId
+    type: string
+  - name: Description
+    type: string
+  - name: DictionarySize
+    type: bigint
+  - name: PercentageOfDB
+    type: double
+  - name: Partitions
+    type: bigint
+  - name: RelationshipSize
+    type: bigint
+  - name: UserHierarchySize
+    type: bigint
+  - name: SemanticModelRunKey
+    type: string
+- schema: adm
+  name: environments
+  columns:
+  - name: State
+    type: string
+  - name: CreatedDateTime
+    type: string
+  - name: EnvironmentId
+    type: string
+  - name: CreatedDate
+    type: string
+  - name: tags
+    type: string
+  - name: LastUpdatedDateTime
+    type: string
+  - name: CreatedById
+    type: string
+  - name: Name
+    type: string
+  - name: WorkspaceId
+    type: string
+  - name: Description
+    type: string
+  - name: LastUpdatedDate
+    type: string
+  - name: ModifiedById
+    type: string
+  - name: folderId
+    type: string
+- schema: adm
+  name: tags
+  columns:
+  - name: tagId
+    type: string
+  - name: scope
+    type: string
+  - name: displayName
+    type: string

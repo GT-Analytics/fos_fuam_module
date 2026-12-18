@@ -72,7 +72,7 @@ Source: [Core mode generator](../cicd/release/core_mode.py),
 [Core pipeline exports](../src/modules/core).
 
 `admin` retains the administrative API exports. `workspace` generates pipelines
-using Fabric workspace/item APIs and a workspace API connection; inventory is
+using Fabric workspace/item APIs and the same general Fabric API connection; inventory is
 limited to what the connection identity can access. Admin Monitoring requires
 `admin`, so composition rejects `workspace` with it, including through dependencies.
 
@@ -81,9 +81,17 @@ scope or grant/revoke permissions. Review REST connection credentials, notebook
 execution identity, API permissions, and accessible workspaces separately.
 An API mode is not a security boundary or an authorization setting.
 
+Core and Admin Monitoring share `fos pbi-service-api general` (base
+`https://api.powerbi.com/v1.0/myorg`) and `fos fabric-service-api general` (base
+`https://api.fabric.microsoft.com/v1`). Admin activities include `admin/` in the
+relative URL; workspace-mode Core needs only the Fabric connection and uses
+non-admin relative paths. Token audiences are unchanged. Configure each
+connection identity with the permissions needed by the selected endpoints.
+
 | Pipeline surface | Actual default / requirement |
 |---|---|
 | Exported Core pipelines in `admin` | `display_data`: Boolean `false`. |
+| `Load_FOS_Core_E2E` | Workspace-root Core orchestrator; forwards `display_data` to all three loaders. |
 | Generated workspace pipelines | `display_data`: Boolean `false`. |
 | Workspace `Load_Capacities_E2E` | Additional `include_capacity_details`: Boolean `false`; optional capacity-detail API call. |
 | Generated `Load_Core_Workspace_Items_Page` | Internal `workspaces` array and `raw_directory` string have no defaults; parent supplies them. |

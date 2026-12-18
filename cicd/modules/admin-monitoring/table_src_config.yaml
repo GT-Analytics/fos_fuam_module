@@ -1,0 +1,4 @@
+lakehouse: FOS_Lakehouse
+schemas:
+  - adm
+  - capacity_metrics

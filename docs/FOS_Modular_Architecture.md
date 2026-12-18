@@ -143,7 +143,8 @@ Regular modules use a shared, schema-enabled **FOS_Lakehouse**, rather than depl
 
 | Schema | Responsibility |
 |---|---|
-| `adm` | Core entities and persistent Admin Monitoring data other than metrics |
+| `core` | Core inventory, supporting tables, and inventory history |
+| `adm` | Persistent Admin Monitoring data other than metrics |
 | `capacity_metrics` | Historical Capacity Metrics tables from Admin Monitoring |
 | `staging` | Transient monitoring processing tables |
 | `config` | Deployment metadata, including table definitions |
@@ -157,10 +158,13 @@ Workspace folders provide a second boundary: **Core**, **Admin Monitoring**, **C
 At runtime:
 
 - Pipelines orchestrate source extraction and notebook execution; notebooks transform and persist Delta tables.
+- Core provides the workspace-root `Load_FOS_Core_E2E` pipeline: Workspaces and Capacities run first; Active Items runs only after both succeed.
 - Admin Monitoring owns `Load_FOS_Data_E2E`, including calls to the Core pipelines. Core-only deployments do not contain this orchestrator.
 - Cost Allocation reads monitoring and cost schemas, but writes only to `allocation`. Its inputs must be loaded before allocation runs.
 - Module semantic models bind to the corresponding Lakehouse tables using Direct Lake; reports remain module-owned.
 - Capacity Utilization uses the Real-Time Intelligence path through Eventstream and Eventhouse/KQL, not the historical `capacity_metrics` ingestion path.
+
+Core and Admin Monitoring declare their tables in module-owned `data/modules/<id>/table_definitions.yaml` catalogs. Composition validates ownership and compiles only selected modules into one JSON deployment catalog. Initializers apply additive table/column changes and reject incompatible types; extraction is a separate, read-only review workflow. See [Manage table definitions](../how-to/How_to_manage_table_definitions.md).
 
 Deployment dependencies are **not a cross-module runtime scheduler**. Configure collection credentials, source-specific parameters, load order, and schedules after deploying the selected modules.
 
