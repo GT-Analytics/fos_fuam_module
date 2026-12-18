@@ -182,6 +182,18 @@ The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Ev
 subsequently discovers capacities using its execution identity and updates the
 Eventstream. Review that identity and capacity-admin scope before running/scheduling;
 the imported initial capacity binding is not a permanent manual capacity allowlist.
+The updater connects both overview and operation sources by their actual source
+names, refreshing names from the current capacity name/SKU while preserving source
+IDs. Export/import failures stop the notebook rather than being suppressed. After
+import, it exports the definition again and verifies the sources and default-stream
+connections; a mismatch fails the run instead of reporting success.
+
+If a capacity is listed but its source does not connect, check the source's runtime
+error, not just the exported definition. Verify the executing identity has the
+Fabric capacity admin role (Azure resource IAM access alone is not that role).
+[Capacity operation events do not support cross-region subscriptions](https://learn.microsoft.com/en-us/fabric/real-time-hub/explore-fabric-capacity-operation-events):
+the Eventstream must be in the same region as the source capacity. The updater
+does not currently filter capacities by region.
 
 ## Capture and update checklist
 
