@@ -1,4 +1,4 @@
-workspace: 'FOS#fos_v_0_9'
+workspace: 'FOS#fos_20261218'
 
 items:
   - FOS_Lakehouse.Lakehouse
