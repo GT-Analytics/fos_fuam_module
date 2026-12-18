@@ -16,7 +16,7 @@ from zipfile import ZipFile
 import yaml
 
 from cicd.release.compose_release import compose_release
-from cicd.release.deploy_capacity_utilization import definition, deploy, read_payload
+from cicd.release.deploy_capacity_utilization import definition, deploy, prepare_payload, read_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,6 +114,108 @@ class CapacityEventstreamUpdateTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "CLI failed"):
                     self.update(self.content)
                 self.assertEqual(self.api.call_count, failing_call + 1)
+
+
+class CapacityUtilizationRoundTripTests(unittest.TestCase):
+    def setUp(self):
+        config = ROOT / "config" / "modules" / "capacity-utilization"
+        self.inventory = json.loads((config / "inventory.json").read_text(encoding="utf-8"))
+        self.order = [
+            entry for entry in json.loads((config / "deployment_order.json").read_text(encoding="utf-8"))
+            if entry["name"] != "FOS.Workspace"
+        ]
+        self.parts = {}
+        for item in self.inventory["items"]:
+            folder = ROOT / "src" / "modules" / "capacity-utilization" / item["definition"]
+            self.parts[item["definition"]] = {
+                path.relative_to(folder).as_posix(): path.read_bytes()
+                for path in folder.rglob("*") if path.is_file()
+            }
+
+    def prepare(self):
+        return prepare_payload(self.inventory, self.order, lambda name: dict(self.parts[name]))
+
+    def test_deploy_then_reexport_accepts_named_dashboard_without_artifact_id(self):
+        exported = {}
+        ids = {kind: str(UUID(int=index)) for index, kind in enumerate(
+            ("Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard"), 10
+        )}
+        workspace_id = str(UUID(int=100))
+        workspace = f"workspaces/{workspace_id}"
+        database_name = "Capacity_Utilization"
+
+        def api(endpoint):
+            if endpoint == workspace:
+                body = {"displayName": "Target", "capacityId": str(UUID(int=101))}
+            else:
+                self.assertEqual(endpoint, f"{workspace}/kqlDatabases/{ids['KQLDatabase']}")
+                body = {"displayName": database_name,
+                        "properties": {"queryServiceUri": "https://target.kusto.fabric.microsoft.com"}}
+            return {"status_code": 200, "text": body}
+
+        def submit(endpoint, body, *, create=False):
+            exported["KQLDatabase"] = {
+                part["path"]: base64.b64decode(part["payload"])
+                for part in body["definition"]["parts"]
+            }
+            return ids["KQLDatabase"] if create else None
+
+        def import_item(workspace, item, parts, records):
+            exported[item["type"]] = dict(parts)
+            return ids[item["type"]]
+
+        with patch("cicd.release.deploy_capacity_utilization.fabric_api", side_effect=api), patch(
+            "cicd.release.deploy_capacity_utilization.list_records", return_value=[]
+        ), patch("cicd.release.deploy_capacity_utilization.submit", side_effect=submit), patch(
+            "cicd.release.deploy_capacity_utilization.import_item", side_effect=import_item
+        ):
+            deploy(workspace_id, self.inventory, self.order, lambda name: dict(self.parts[name]))
+
+        self.parts = {}
+        for item in self.inventory["items"]:
+            old_name = item["definition"]
+            item["id"] = ids[item["type"]]
+            if item["type"] == "KQLDatabase":
+                item["displayName"] = database_name
+            item["definition"] = f"{item['displayName']}.{item['type']}"
+            self.parts[item["definition"]] = exported[item["type"]]
+            for entry in self.order:
+                if entry["name"] == old_name:
+                    entry["name"] = item["definition"]
+        result = self.prepare()
+        self.assertEqual(result[2]["database"], database_name)
+        self.assertNotIn("databaseArtifactId", result[2])
+
+    def test_original_id_based_dashboard_still_validates(self):
+        self.prepare()
+
+    def test_unrelated_named_database_is_rejected(self):
+        item = next(item for item in self.inventory["items"] if item["type"] == "KQLDashboard")
+        parts = self.parts[item["definition"]]
+        dashboard = json.loads(parts["RealTimeDashboard.json"])
+        dashboard["dataSources"][0] = {
+            "kind": "manual-kusto", "database": "UnrelatedDatabase",
+        }
+        parts["RealTimeDashboard.json"] = json.dumps(dashboard).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "Dashboard does not reference"):
+            self.prepare()
+
+    def test_named_dashboard_does_not_allow_external_saved_query_database(self):
+        database = next(item for item in self.inventory["items"] if item["type"] == "KQLDatabase")
+        dashboard_item = next(item for item in self.inventory["items"] if item["type"] == "KQLDashboard")
+        dashboard_parts = self.parts[dashboard_item["definition"]]
+        dashboard = json.loads(dashboard_parts["RealTimeDashboard.json"])
+        dashboard["dataSources"][0] = {
+            "kind": "manual-kusto", "database": database["displayName"],
+        }
+        dashboard_parts["RealTimeDashboard.json"] = json.dumps(dashboard).encode("utf-8")
+        database_parts = self.parts[database["definition"]]
+        queryset = json.loads(database_parts["EmbeddedRealTimeQueryset.json"])
+        for source in queryset["queryset"]["dataSources"]:
+            source["databaseItemId"] = str(UUID(int=999))
+        database_parts["EmbeddedRealTimeQueryset.json"] = json.dumps(queryset).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "embedded KQL query set uses an external database"):
+            self.prepare()
 
 
 class CapacityUtilizationImportTests(unittest.TestCase):

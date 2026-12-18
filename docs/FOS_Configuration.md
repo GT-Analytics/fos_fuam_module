@@ -177,6 +177,10 @@ dashboard and pipeline references. It imports six items; schedules are not impor
 or changed. Review existing matching items before importing: definitions can be updated.
 New and existing Utilization items are placed in the **Capacity Utilization** folder.
 The KQL database moves with its parent Eventhouse rather than being moved separately.
+Export validation accepts both the original ID-based dashboard binding and the
+named `manual-kusto` binding written by deployment, so deployed items can be
+exported again. The database reference must still match the selected database;
+unrelated dashboard and saved-query database references are rejected.
 
 The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/)
 subsequently discovers capacities using its execution identity and updates the
