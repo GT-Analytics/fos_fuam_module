@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from export_folder import FabricAPIError, FolderExportError, export_folder, export_item
+from source_config import load_source_workspace
 
 parser = argparse.ArgumentParser(description="Export one FOS module from Fabric")
 parser.add_argument("--module", required=True, help="Module ID under cicd/modules")
@@ -32,9 +33,11 @@ if not os.path.isfile(config_path):
 with open(config_path, 'r') as file:
         config = yaml.safe_load(file)
 
+src_workspace_name = load_source_workspace(base_path)
+
 if "source_folder" in config:
     try:
-        export_folder(Path(base_path), module_id, config["workspace"], config["source_folder"])
+        export_folder(Path(base_path), module_id, src_workspace_name, config["source_folder"])
     except (FabricAPIError, FolderExportError) as error:
         parser.exit(1, f"Module '{module_id}' export failed: {error}\n")
     raise SystemExit(0)
@@ -44,7 +47,6 @@ if "source_folder" in config:
 perform_export = True
 
 deployment_workspace_name = "FOS"
-src_workspace_name = config['workspace']
 source_connections = config.get('connections', {})
 items = config['items']
 # items = ['FOS_Lakehouse.Lakehouse', 'Generate_Calendar_Table.Notebook']

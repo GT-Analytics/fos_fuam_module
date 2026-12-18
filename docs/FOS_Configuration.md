@@ -57,7 +57,7 @@ and [runner deployment script](../cicd/release/deploy_fos.py).
 | `FOS_MODULE_IDS` | Composer/runner selection; empty means enabled modules. Runner also accepts legacy `FOS_MODULE_ID` as fallback. |
 | `core_api_mode` / `FOS_CORE_API_MODE` | Workflow input becomes environment setting; default `admin`. Composer validates the two supported modes. |
 | Reusable workflow `ref` | Checkout branch, tag, or commit SHA; defaults to the triggering ref. Distinct from notebook URL rewriting. |
-| `cicd/release/repo_config.yaml` | Target `workspace`, `capacity`, `admin_group`; runner staging Lakehouse key `deploy_lakehouse` defaults to `LH_Temp`. Review target values, not exported development settings. |
+| `cicd/release/repo_config.yaml` | Central `workspace` for deployment and all module item/table exports; `capacity`, `admin_group`; runner staging Lakehouse key `deploy_lakehouse` defaults to `LH_Temp`. Configure the workspace once here, not in module source configs. |
 
 The runner composes selected modules before staging and passes the mode to the
 deployment notebook. The notebook's direct-selection helper sets or clears

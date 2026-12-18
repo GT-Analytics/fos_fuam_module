@@ -17,14 +17,14 @@ branch. Enable Actions' permission to create pull requests in repository setting
 The workflow needs `contents: write` and `pull-requests: write` for GitHub only;
 it has no deployment step or schedule.
 
-Source workspace is reused from `cicd/modules/<module-id>/item_src_config.yaml`:
-currently `FOS#fos_core` for Core and `FOS#fos_20261218` for Admin Monitoring.
+Source workspace is shared by all modules and read from the single `workspace`
+in `cicd/release/repo_config.yaml`, just like item exports.
 `table_src_config.yaml` specifies the Lakehouse and explicit schema allowlist.
 Workspace and Lakehouse discovery uses exact display-name matches over all
 pages and rejects ambiguity. Every table in each requested schema is collected;
 unrequested schemas are not collected. Review unexpected new tables before merge.
-To onboard another module, use a lowercase kebab-case ID and add both source
-configs with only that module's owned schemas.
+To onboard another module, use a lowercase kebab-case ID and add its table source
+config with only that module's owned schemas.
 
 Extraction performs only Fabric workspace/item listing and OneLake Delta
 **list schemas**, **list tables**, and **get table** operations. It never

@@ -75,7 +75,7 @@ src/modules/<module-id>/      # Exported Fabric item definitions
 data/modules/<module-id>/     # Initialization assets and module version metadata
 docs/modules/<module-id>/     # Module-specific documentation, where supplied
 cicd/modules/<module-id>/
-  item_src_config.yaml        # Development workspace and export selection
+  item_src_config.yaml        # Export selection; workspace is central in cicd/release/repo_config.yaml
 ```
 
 Module development and the assembled release have different ownership:
