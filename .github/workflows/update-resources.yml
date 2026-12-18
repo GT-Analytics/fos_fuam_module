@@ -14,10 +14,6 @@ on:
           - cost-allocation
           - capacity-utilization
         default: admin-monitoring
-      publish_definitions:
-        description: 'Capacity Utilization only: commit raw definitions after reviewing them for secrets'
-        type: boolean
-        default: false
   #schedule:
   #  - cron: '0 6 * * 1'  # Run every Monday at 6 AM UTC
   #push:
@@ -91,7 +87,6 @@ jobs:
       
       - name: Check for changes
         id: check_changes
-        if: inputs.module_id != 'capacity-utilization' || inputs.publish_definitions
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
@@ -128,9 +123,7 @@ jobs:
           echo "**Changes Detected**: ${{ steps.check_changes.outputs.changes }}" >> $env:GITHUB_STEP_SUMMARY
           echo "" >> $env:GITHUB_STEP_SUMMARY
           
-          if ($env:MODULE_ID -eq 'capacity-utilization' -and "${{ steps.check_changes.outcome }}" -eq "skipped") {
-            echo "Preview completed. Review a local export before publishing raw definitions." >> $env:GITHUB_STEP_SUMMARY
-          } elseif ("${{ steps.check_changes.outputs.changes }}" -eq "true") {
+          if ("${{ steps.check_changes.outputs.changes }}" -eq "true") {
             echo "### 📁 Updated Files:" >> $env:GITHUB_STEP_SUMMARY
             try {
               git diff --name-only HEAD~1 HEAD | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY

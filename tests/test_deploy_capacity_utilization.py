@@ -20,6 +20,21 @@ from cicd.release.deploy_capacity_utilization import deploy
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class CapacityUtilizationWorkflowTests(unittest.TestCase):
+    def test_resource_update_publishes_changes_without_opt_in(self):
+        path = ROOT / ".github" / "workflows" / "update-resources.yml"
+        workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        inputs = workflow["on"]["workflow_dispatch"]["inputs"]
+        self.assertIn("capacity-utilization", inputs["module_id"]["options"])
+        self.assertNotIn("publish_definitions", inputs)
+        steps = {step["name"]: step for step in workflow["jobs"]["update-resources"]["steps"]}
+        self.assertNotIn("if", steps["Check for changes"])
+        self.assertEqual(
+            steps["Commit and push changes"]["if"],
+            "steps.check_changes.outputs.changes == 'true'",
+        )
+
+
 class CapacityUtilizationImportTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
