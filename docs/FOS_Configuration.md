@@ -175,6 +175,8 @@ capacity admin access to configure its capacity event sources.
 The notebook binds the initial Eventstream to that capacity and rebinds database,
 dashboard and pipeline references. It imports six items; schedules are not imported
 or changed. Review existing matching items before importing: definitions can be updated.
+New and existing Utilization items are placed in the **Capacity Utilization** folder.
+The KQL database moves with its parent Eventhouse rather than being moved separately.
 
 The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/notebook-content.py)
 subsequently discovers capacities using its execution identity and updates the
