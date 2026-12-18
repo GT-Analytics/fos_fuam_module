@@ -1,4 +1,5 @@
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,7 +7,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID
 
-from cicd.export_folder import FolderExportError, export_folder, export_item
+import yaml
+
+from cicd.export_folder import FolderExportError, export_folder, export_item, export_items
+from cicd.release.deploy_capacity_utilization import validate_export
 
 
 class FolderExportTests(unittest.TestCase):
@@ -72,6 +76,115 @@ class FolderExportTests(unittest.TestCase):
         target.parent.mkdir(parents=True)
         target.write_bytes(b"\x00\xff")
         return SimpleNamespace(returncode=0, stderr="")
+
+    def selected_records(self, endpoint):
+        workspace = f"workspaces/{self.workspace_id}"
+        records = {
+            "workspaces": [{"id": self.workspace_id, "displayName": "Example"}],
+            f"{workspace}/items": [
+                {"id": self.house_id, "displayName": "Eventhouse", "type": "Eventhouse"},
+                {"id": self.stream_id, "displayName": "Same name", "type": "Eventstream", "folderId": self.child_folder},
+                {"id": self.reflex_id, "displayName": "Same name", "type": "Reflex"},
+            ],
+            f"{workspace}/kqlDatabases": [
+                {"id": self.db_id, "displayName": "Database",
+                 "properties": {"parentEventhouseItemId": self.house_id}},
+            ],
+        }
+        return records[endpoint]
+
+    def test_explicit_items_ignore_folders_and_do_not_add_unselected_dependencies(self):
+        names = ["Same name.Eventstream", "Database.KQLDatabase", "Same name.Reflex"]
+        with patch("cicd.export_folder.list_records", side_effect=self.selected_records) as listing, patch(
+            "cicd.export_folder.subprocess.run", side_effect=self.cli_export
+        ) as export:
+            export_items(self.root, self.module_id, "Example", names)
+        self.assertEqual(export.call_count, len(names))
+        self.assertFalse(any("folders" in call.args[0] for call in listing.call_args_list))
+        inventory = json.loads(self.catalog.read_text(encoding="utf-8"))
+        items = {item["id"]: item for item in inventory["items"]}
+        self.assertEqual(set(items), {self.stream_id, self.db_id, self.reflex_id})
+        self.assertEqual(items[self.db_id]["parentEventhouseItemId"], self.house_id)
+        self.assertNotIn("folderId", items[self.reflex_id])
+        self.assertNotIn("rootFolderId", inventory)
+        order = json.loads(self.catalog.with_name("deployment_order.json").read_text(encoding="utf-8"))
+        self.assertEqual([item["name"] for item in order], ["FOS.Workspace", *names])
+        self.assertCountEqual([item["definition"] for item in items.values()], names)
+        for item in order:
+            UUID(item["fos_id"])
+
+    def test_bad_item_selection_fails_before_any_export(self):
+        for names, message in [
+            ([], "nonempty list"),
+            (["Same name.Eventstream", "same name.Eventstream"], "Duplicate"),
+            (["../Same name.Eventstream"], "Unsafe"),
+            (["Missing.Eventstream"], "found 0"),
+        ]:
+            with self.subTest(names=names), patch(
+                "cicd.export_folder.list_records", side_effect=self.selected_records
+            ), patch("cicd.export_folder.subprocess.run") as export:
+                with self.assertRaisesRegex(FolderExportError, message):
+                    export_items(self.root, self.module_id, "Example", names)
+                export.assert_not_called()
+                self.assertFalse(self.source.exists())
+
+    def test_failed_selected_export_preserves_definitions_inventory_and_order(self):
+        self.source.mkdir(parents=True)
+        (self.source / "old.txt").write_text("keep", encoding="utf-8")
+        self.catalog.write_text("old inventory", encoding="utf-8")
+        order = self.catalog.with_name("deployment_order.json")
+        order.write_text("old order", encoding="utf-8")
+        self.fail_export = True
+        with patch("cicd.export_folder.list_records", side_effect=self.selected_records), patch(
+            "cicd.export_folder.subprocess.run", side_effect=self.cli_export
+        ):
+            with self.assertRaisesRegex(FolderExportError, "export exited with 1"):
+                export_items(
+                    self.root, self.module_id, "Example", ["Database.KQLDatabase", "Same name.Eventstream"]
+                )
+        self.assertEqual((self.source / "old.txt").read_text(encoding="utf-8"), "keep")
+        self.assertEqual(self.catalog.read_text(encoding="utf-8"), "old inventory")
+        self.assertEqual(order.read_text(encoding="utf-8"), "old order")
+
+    def test_utilization_item_list_exports_a_deployable_raw_snapshot(self):
+        root = Path(__file__).resolve().parents[1]
+        config = yaml.safe_load(
+            (root / "cicd" / "modules" / self.module_id / "item_src_config.yaml").read_text(encoding="utf-8")
+        )
+        inventory = json.loads(
+            (root / "config" / "modules" / self.module_id / "inventory.json").read_text(encoding="utf-8")
+        )
+        originals = {item["type"]: item for item in inventory["items"]}
+        records = []
+        for name in config["items"]:
+            display_name, kind = name.rsplit(".", 1)
+            item = {**originals[kind], "displayName": display_name}
+            if kind == "KQLDatabase":
+                item["properties"] = {"parentEventhouseItemId": originals["Eventhouse"]["id"]}
+            records.append(item)
+
+        def listing(endpoint):
+            if endpoint == "workspaces":
+                return [{"id": self.workspace_id, "displayName": "Example"}]
+            if endpoint.endswith("/kqlDatabases"):
+                return [item for item in records if item["type"] == "KQLDatabase"]
+            self.assertEqual(endpoint, f"workspaces/{self.workspace_id}/items")
+            return records
+
+        def export(command, **kwargs):
+            name = command[2].split("/", 1)[1]
+            kind = name.rsplit(".", 1)[1]
+            shutil.copytree(
+                root / "src" / "modules" / self.module_id / originals[kind]["definition"],
+                Path(command[4]) / name,
+            )
+            return SimpleNamespace(returncode=0, stderr="")
+
+        with patch("cicd.export_folder.list_records", side_effect=listing), patch(
+            "cicd.export_folder.subprocess.run", side_effect=export
+        ):
+            export_items(self.root, self.module_id, "Example", config["items"])
+        validate_export(self.root)
 
     def test_exports_nested_items_and_child_database_without_name_collisions(self):
         with patch("cicd.release.fabric_api.fabric_api", self.api), patch(

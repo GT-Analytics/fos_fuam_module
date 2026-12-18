@@ -31,10 +31,11 @@ class ExportSourceConfigTests(unittest.TestCase):
         self.script = self.root / "cicd" / "export_module.py"
         shutil.copyfile(ROOT / "cicd" / "export_module.py", self.script)
         self.export = Mock()
+        self.export_items = Mock()
         self.modules = {
             "export_folder": SimpleNamespace(
                 FabricAPIError=ValueError, FolderExportError=ValueError,
-                export_folder=self.export, export_item=Mock(),
+                export_folder=self.export, export_item=Mock(), export_items=self.export_items,
             ),
             "source_config": sys.modules["cicd.source_config"],
         }
@@ -63,6 +64,18 @@ class ExportSourceConfigTests(unittest.TestCase):
             command.call_args.args[0],
             ["fab", "-c", "get Central#workspace.Workspace -q id"],
         )
+
+    def test_raw_item_list_uses_central_workspace_without_folder_discovery(self):
+        (self.module / "item_src_config.yaml").write_text(
+            "export_format: raw\nitems:\n  - Selected.Eventstream\n", encoding="utf-8"
+        )
+        with self.assertRaises(SystemExit) as exited:
+            self.run_export()
+        self.assertEqual(exited.exception.code, 0)
+        self.export_items.assert_called_once_with(
+            self.root, "example", "Central#workspace", ["Selected.Eventstream"]
+        )
+        self.export.assert_not_called()
 
     def test_invalid_or_missing_central_workspace_fails_before_export(self):
         (self.module / "item_src_config.yaml").write_text("source_folder: export\n", encoding="utf-8")

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from export_folder import FabricAPIError, FolderExportError, export_folder, export_item
+from export_folder import FabricAPIError, FolderExportError, export_folder, export_item, export_items
 from source_config import load_source_workspace
 
 parser = argparse.ArgumentParser(description="Export one FOS module from Fabric")
@@ -35,9 +35,12 @@ with open(config_path, 'r') as file:
 
 src_workspace_name = load_source_workspace(base_path)
 
-if "source_folder" in config:
+if "source_folder" in config or config.get("export_format") == "raw":
     try:
-        export_folder(Path(base_path), module_id, src_workspace_name, config["source_folder"])
+        if "source_folder" in config:
+            export_folder(Path(base_path), module_id, src_workspace_name, config["source_folder"])
+        else:
+            export_items(Path(base_path), module_id, src_workspace_name, config.get("items"))
     except (FabricAPIError, FolderExportError) as error:
         parser.exit(1, f"Module '{module_id}' export failed: {error}\n")
     raise SystemExit(0)

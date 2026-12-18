@@ -1,1 +1,8 @@
-source_folder: fpm-capacity-events
+export_format: raw
+items:
+  - FOS_Eventhouse.Eventhouse
+  - Capacity_Utilization.KQLDatabase
+  - CapacityEvents_Eventstream.Eventstream
+  - Capacity Events Update Eventstream.Notebook
+  - Capacity Events Update Eventstream.DataPipeline
+  - Capacity Monitoring.KQLDashboard
