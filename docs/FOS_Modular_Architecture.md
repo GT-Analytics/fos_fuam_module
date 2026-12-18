@@ -14,7 +14,7 @@ For a first deployment and initial data load, start with the [Quickstart](FOS_Qu
 | `admin-monitoring` | Tenant-wide monitoring, activities, inventory, settings, historical Capacity Metrics, maintenance, and the existing FOS semantic models and reports. Owns the `Load_FOS_Data_E2E` orchestrator. | Included | `core` |
 | `cost-analysis` | Load and analyze Azure cost data, reservations, and quotas, with its own semantic model and report. | Included | None |
 | `cost-allocation` | Combine monitoring consumption and cost data into persisted allocation results, with its own semantic model and report. | Optional | `admin-monitoring`, `cost-analysis` |
-| `capacity-utilization` | Import the Real-Time Intelligence items for Capacity Utilization Events: Eventstream, Eventhouse/KQL database, dashboard, and updater items. | Included | None |
+| `capacity-utilization` | Import the Real-Time Intelligence items for Capacity Utilization Events: Eventstream, Eventhouse/KQL database, dashboard, and updater items. | Included | `core` |
 
 The source of truth is [release.yaml](../config/release.yaml) for inclusion and order, and each module's [manifest](../config/modules/) for dependencies and shared-resource declarations.
 
@@ -27,6 +27,7 @@ flowchart TB
         Cost["cost-analysis<br/>Azure costs, reservations, quotas"]
         RTI["capacity-utilization<br/>Real-time capacity events"]
         Core -->|required by| Admin
+        Core -->|required by| RTI
     end
     Allocation["cost-allocation<br/>Optional allocation and reporting"]
     Admin -->|required by| Allocation
@@ -41,8 +42,8 @@ Arrows mean **declared deployment dependency**, not data flow. Capacity Utilizat
 
 ### Selection rules
 
-- `all` (or `modules_to_deploy = None` in the deployment notebook) selects modules with `enabled: true`. It does not mean every directory in the repository.
-- Explicit module selection recursively adds its declared dependencies, including dependencies that are not enabled by default.
+- `all` (or `modules_to_deploy = None` in the deployment notebook) selects modules with `enabled: true` and their dependencies. It does not mean every directory in the repository.
+- Every selection recursively adds its declared dependencies, including dependencies that are not enabled by default.
 - Modules are processed by the `order` value in the release configuration, then by ID. Keep dependencies earlier than their consumers; the composer does not perform a topological sort.
 - `shared_resources.uses` documents resource usage. It does **not** automatically select the module listed as its provider.
 - Selecting modules defines what is deployed or updated. It is not a request to uninstall unselected modules or start their scheduled data loads.
@@ -55,10 +56,11 @@ Examples for the [deployment notebook](../scripts/Deploy_FOS.ipynb):
 | `"admin-monitoring"` | Core + Admin Monitoring |
 | `"cost-analysis"` | Cost Analysis only, using the common Lakehouse name |
 | `"cost-allocation"` | Core + Admin Monitoring + Cost Analysis + Cost Allocation |
+| `"capacity-utilization"` | Core + Capacity Utilization |
 | `"admin-monitoring,capacity-utilization"` | Core + Admin Monitoring + Capacity Utilization |
 | `"all"` | Core + Admin Monitoring + Cost Analysis + Capacity Utilization |
 
-Capacity Utilization can be deployed on its own or with other modules. The deployment notebook uses [RTI-specific bindings](../cicd/release/deploy_capacity_utilization.py) for its raw definitions; it does not import historical data or pipeline schedules and does not run the updater notebook.
+Selecting Capacity Utilization automatically includes Core, but not Admin Monitoring. The deployment notebook uses [RTI-specific bindings](../cicd/release/deploy_capacity_utilization.py) for its raw definitions; it does not import historical data or pipeline schedules and does not run the updater notebook.
 
 ## 2. A module is a contract, not just a pipeline
 

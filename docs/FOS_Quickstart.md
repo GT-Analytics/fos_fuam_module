@@ -19,11 +19,11 @@ Set `modules_to_deploy` in the common [Deploy_FOS.ipynb](../scripts/Deploy_FOS.i
 | Analyze Azure Fabric costs | `"cost-analysis"` | Cost Analysis |
 | Start with the default integrated suite | `"all"` | Core + Admin Monitoring + Cost Analysis + Capacity Utilization |
 | Allocate costs to consumption | `"cost-allocation"` | Core + Admin Monitoring + Cost Analysis + Cost Allocation |
-| Monitor real-time capacity events | `"capacity-utilization"` | Capacity Utilization only |
+| Monitor real-time capacity events | `"capacity-utilization"` | Core + Capacity Utilization |
 | Monitor historical and real-time capacity usage | `"admin-monitoring,capacity-utilization"` | Core + Admin Monitoring + Capacity Utilization |
 
 `None` also selects the enabled default modules. Cost Allocation remains opt-in.
-Explicit selections add declared dependencies. See [modular architecture](FOS_Modular_Architecture.md).
+Every selection adds declared dependencies. See [modular architecture](FOS_Modular_Architecture.md).
 
 The notebook initially binds the Capacity Utilization Eventstream to the target workspace's capacity. To deploy the other default modules without it, select `"admin-monitoring,cost-analysis"`.
 Deployment does not import schedules or historical data and does not run the updater notebook.

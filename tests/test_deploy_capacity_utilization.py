@@ -11,6 +11,8 @@ from unittest.mock import patch
 from uuid import UUID
 from zipfile import ZipFile
 
+import yaml
+
 from cicd.release.compose_release import compose_release
 from cicd.release.deploy_capacity_utilization import deploy
 
@@ -45,6 +47,21 @@ class CapacityUtilizationImportTests(unittest.TestCase):
                 self.assertEqual(order[-6:], self.entries)
                 self.assertTrue((output / "data" / "fos_rti_deployment" / "__init__.py").is_file())
 
+    def test_workflow_utilization_scope_includes_core_before_utilization(self):
+        workflow = yaml.load(
+            (ROOT / ".github" / "workflows" / "deploy-fos-from-repo.yml").read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        scope = workflow["on"]["workflow_dispatch"]["inputs"]["module_id"]
+        self.assertIn("capacity-utilization", scope["options"])
+        self.assertEqual(self.summary["modules"], ["core", "capacity-utilization"])
+        names = [entry["name"] for entry in self.order]
+        self.assertLess(
+            names.index("Init_FOS_Core_Lakehouse_Tables.Notebook"),
+            names.index(self.entries[0]["name"]),
+        )
+        self.assertTrue((self.payload / "src" / "Load_FOS_Core_E2E.DataPipeline").is_dir())
+
     def run_notebook(self, workspace_id, api):
         zip_path = self.payload / "src.zip"
         with ZipFile(zip_path, "w") as archive:
@@ -58,7 +75,7 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         helpers = ast.parse(next(source for source in sources if "def copy_to_tmp(" in source))
         zip_reader = next(node for node in helpers.body if isinstance(node, ast.FunctionDef) and node.name == "copy_to_tmp")
         target = {
-            "base_path": self.payload, "trg_workspace_id": workspace_id, "deployment_order": self.order,
+            "base_path": self.payload, "trg_workspace_id": workspace_id, "deployment_order": self.entries,
             "src_workspace_name": "FOS", "source_connections": {}, "mapping_table": [],
             "json": json, "Path": Path, "sys": sys, "os": os, "ZipFile": lambda _: ZipFile(zip_path),
             "notebookutils": SimpleNamespace(credentials=SimpleNamespace(getToken=lambda _: "test-token")),
@@ -110,7 +127,7 @@ class CapacityUtilizationImportTests(unittest.TestCase):
                 self.assertEqual(payload["format"], "fabricGitSource")
             return 201, {"id": ids[kind]}
 
-        self.assertEqual(self.summary["modules"], ["capacity-utilization"])
+        self.assertEqual(self.summary["modules"], ["core", "capacity-utilization"])
         mapping = self.run_notebook(ids["workspace"], api)
         self.assertEqual(mapping, [
             {"old_id": entry["fos_id"], "new_id": ids[entry["name"].rsplit(".", 1)[-1]]}

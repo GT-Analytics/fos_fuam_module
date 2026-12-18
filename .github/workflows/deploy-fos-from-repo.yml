@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       module_id:
-        description: 'Module deployment scope'
+        description: 'Module deployment scope (capacity-utilization = Utilization; dependencies included)'
         required: true
         type: choice
         options:
@@ -37,7 +37,7 @@ on:
         type: string
         default: ''
       module_ids:
-        description: 'Modules to deploy; empty or all deploys every enabled module'
+        description: 'Modules to deploy with dependencies; empty or all selects enabled modules'
         required: false
         type: string
         default: ''

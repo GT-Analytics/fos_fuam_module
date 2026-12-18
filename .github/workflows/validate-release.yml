@@ -14,6 +14,7 @@ on:
       - 'scripts/Deploy_FOS.ipynb'
       - 'src/modules/**'
       - 'tests/**'
+      - '.github/workflows/deploy-fos-from-repo.yml'
       - '.github/workflows/update-table-definitions.yml'
       - '.github/workflows/validate-release.yml'
   workflow_dispatch:

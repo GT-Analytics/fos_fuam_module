@@ -161,6 +161,44 @@ class ComposeReleaseTests(unittest.TestCase):
         self.assertTrue((output / "src/Second.Notebook").exists())
         self.assertFalse((output / "src/First.Notebook").exists())
 
+    def test_all_selections_include_disabled_transitive_dependencies(self):
+        for module_id in ("first", "second", "third"):
+            self.add_module(module_id, f"{module_id.title()}.Notebook")
+        self.write_release("first", "second", "third")
+        release_path = self.root / "config" / "release.yaml"
+        release = yaml.safe_load(release_path.read_text(encoding="utf-8"))
+        for module in release["modules"][:2]:
+            module["enabled"] = False
+        release_path.write_text(yaml.safe_dump(release), encoding="utf-8")
+        for module_id, dependency in (("second", "first"), ("third", "second")):
+            manifest_path = self.root / "config" / "modules" / module_id / "module.yaml"
+            manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+            manifest["dependencies"] = [dependency]
+            manifest_path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+
+        for index, selection in enumerate((None, "all", "third", "third,first")):
+            with self.subTest(selection=selection):
+                summary = compose_release(self.root, self.root / str(index), selection)
+                self.assertEqual(summary["modules"], ["first", "second", "third"])
+
+    def test_default_selection_rejects_unknown_or_export_only_dependencies(self):
+        self.add_module("first", "First.Notebook")
+        self.write_release("first")
+        manifest_path = self.root / "config" / "modules" / "first" / "module.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        manifest["dependencies"] = ["capture"]
+        manifest_path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+
+        with self.assertRaisesRegex(CompositionError, "unknown dependency 'capture'"):
+            compose_release(self.root, self.root / "unknown")
+
+        release_path = self.root / "config" / "release.yaml"
+        release = yaml.safe_load(release_path.read_text(encoding="utf-8"))
+        release["modules"].append({"id": "capture", "enabled": False, "export_only": True})
+        release_path.write_text(yaml.safe_dump(release), encoding="utf-8")
+        with self.assertRaisesRegex(CompositionError, "export-only"):
+            compose_release(self.root, self.root / "export-only", "all")
+
     def test_preserves_same_named_folders_under_different_module_roots(self):
         self.add_module("first", "First.Notebook")
         self.add_module("second", "Second.Notebook")

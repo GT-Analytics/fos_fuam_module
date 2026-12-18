@@ -303,22 +303,22 @@ def _select_modules(repo_root, declared_modules, selected_modules):
         if unknown_ids:
             raise CompositionError(f"Unknown selected modules: {sorted(unknown_ids)}")
 
-        pending = list(selected_ids)
-        while pending:
-            module_id = pending.pop()
-            if modules_by_id[module_id].get("export_only"):
-                raise CompositionError(f"Module '{module_id}' is export-only and cannot be deployed")
-            manifest = _load_yaml(
-                repo_root / "config" / "modules" / module_id / "module.yaml"
-            )
-            for dependency in manifest.get("dependencies", []):
-                if dependency not in modules_by_id:
-                    raise CompositionError(
-                        f"Module '{module_id}' declares unknown dependency '{dependency}'"
-                    )
-                if dependency not in selected_ids:
-                    selected_ids.add(dependency)
-                    pending.append(dependency)
+    pending = list(selected_ids)
+    while pending:
+        module_id = pending.pop()
+        if modules_by_id[module_id].get("export_only"):
+            raise CompositionError(f"Module '{module_id}' is export-only and cannot be deployed")
+        manifest = _load_yaml(
+            repo_root / "config" / "modules" / module_id / "module.yaml"
+        )
+        for dependency in manifest.get("dependencies", []):
+            if dependency not in modules_by_id:
+                raise CompositionError(
+                    f"Module '{module_id}' declares unknown dependency '{dependency}'"
+                )
+            if dependency not in selected_ids:
+                selected_ids.add(dependency)
+                pending.append(dependency)
 
     export_only = {module_id for module_id in selected_ids if modules_by_id[module_id].get("export_only")}
     if export_only:

@@ -118,7 +118,7 @@ Please see [FOS's Authorization & Authentication](/monitoring/fabric-unified-adm
 |`["admin-monitoring", "cost-analysis"]`|Both modules using list syntax|
 |`"cost-allocation"`|[Optional Cost Allocation](/monitoring/fabric-unified-admin-monitoring/docs/modules/cost-allocation/README.md); Admin Monitoring and Cost Analysis, which it reads, are added|
 |`"admin-monitoring,cost-analysis,cost-allocation"`|The three modules|
-|`"capacity-utilization"`|Capacity Utilization only|
+|`"capacity-utilization"`|Capacity Utilization and its Core dependency|
 
 `modules_to_deploy` applies to direct GitHub downloads. Air-gapped archives are already composed for their selected scope before the notebook runs.
 

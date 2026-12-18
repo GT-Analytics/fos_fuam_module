@@ -52,7 +52,7 @@ and [runner deployment script](../cicd/release/deploy_fos.py).
 
 | Surface | Current behavior |
 |---|---|
-| Manual workflow `module_id` | Choice of module or `all`; defaults to `all`. |
+| Manual workflow `module_id` | Choice of module or `all`; defaults to `all`. Select `capacity-utilization` for Utilization plus Core. |
 | Reusable workflow `module_ids` | Comma-separated selection; preferred over compatibility `module_id`. Empty input falls back to `all`. |
 | `FOS_MODULE_IDS` | Composer/runner selection; empty means enabled modules. Runner also accepts legacy `FOS_MODULE_ID` as fallback. |
 | `core_api_mode` / `FOS_CORE_API_MODE` | Workflow input becomes environment setting; default `admin`. Composer validates the two supported modes. |
@@ -62,6 +62,11 @@ and [runner deployment script](../cicd/release/deploy_fos.py).
 The runner composes selected modules before staging and passes the mode to the
 deployment notebook. The notebook's direct-selection helper sets or clears
 `FOS_MODULE_IDS`; do not rely on an inherited environment value instead of its parameter.
+All selections, including `all`, recursively include declared dependencies even
+when those dependencies are disabled by default. Capacity Utilization includes Core.
+If the Actions dropdown lacks `capacity-utilization`, verify the repository and
+workflow branch, publish the updated workflow to the default branch, and reopen
+**Run workflow**; changing only module payload files does not update the dropdown.
 Workflow credentials are secret-store inputs, not values to paste into configuration
 examples, notebooks, logs, or this reference.
 
