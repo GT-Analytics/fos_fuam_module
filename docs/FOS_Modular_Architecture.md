@@ -14,7 +14,7 @@ For a first deployment and initial data load, start with the [Quickstart](FOS_Qu
 | `admin-monitoring` | Tenant-wide monitoring, activities, inventory, settings, historical Capacity Metrics, maintenance, and the existing FOS semantic models and reports. Owns the `Load_FOS_Data_E2E` orchestrator. | Included | `core` |
 | `cost-analysis` | Load and analyze Azure cost data, reservations, and quotas, with its own semantic model and report. | Included | None |
 | `cost-allocation` | Combine monitoring consumption and cost data into persisted allocation results, with its own semantic model and report. | Optional | `admin-monitoring`, `cost-analysis` |
-| `capacity-utilization` | Import the Real-Time Intelligence items for Capacity Utilization Events: Eventstream, Eventhouse/KQL database, dashboard, and updater items. | Optional; dedicated workflow path | None |
+| `capacity-utilization` | Import the Real-Time Intelligence items for Capacity Utilization Events: Eventstream, Eventhouse/KQL database, dashboard, and updater items. | Included | None |
 
 The source of truth is [release.yaml](../config/release.yaml) for inclusion and order, and each module's [manifest](../config/modules/) for dependencies and shared-resource declarations.
 
@@ -25,16 +25,16 @@ flowchart TB
         Core["core<br/>Workspaces, Capacities, Active Items"]
         Admin["admin-monitoring<br/>Tenant monitoring and reports"]
         Cost["cost-analysis<br/>Azure costs, reservations, quotas"]
+        RTI["capacity-utilization<br/>Real-time capacity events"]
         Core -->|required by| Admin
     end
     Allocation["cost-allocation<br/>Optional allocation and reporting"]
-    RTI["capacity-utilization<br/>Optional, workflow-only RTI import"]
     Admin -->|required by| Allocation
     Cost -->|required by| Allocation
     classDef standard fill:#CFE4FA,stroke:#0078D4,color:#000000
     classDef optional fill:#E8DAEF,stroke:#5C2D91,color:#000000
-    class Core,Admin,Cost standard
-    class Allocation,RTI optional
+    class Core,Admin,Cost,RTI standard
+    class Allocation optional
 ```
 
 Arrows mean **declared deployment dependency**, not data flow. Capacity Utilization is independent of the historical Capacity Metrics ingestion in Admin Monitoring.
@@ -55,9 +55,10 @@ Examples for the [deployment notebook](../scripts/Deploy_FOS.ipynb):
 | `"admin-monitoring"` | Core + Admin Monitoring |
 | `"cost-analysis"` | Cost Analysis only, using the common Lakehouse name |
 | `"cost-allocation"` | Core + Admin Monitoring + Cost Analysis + Cost Allocation |
-| `"all"` | Core + Admin Monitoring + Cost Analysis |
+| `"admin-monitoring,capacity-utilization"` | Core + Admin Monitoring + Capacity Utilization |
+| `"all"` | Core + Admin Monitoring + Cost Analysis + Capacity Utilization |
 
-Capacity Utilization is marked `runner_only: true`. Select `capacity-utilization` **by itself** in **Actions > Deploy FOS from Repo**. The regular composer and deployment notebook do not import this module. The workflow invokes its [dedicated importer](../cicd/release/deploy_capacity_utilization.py); it does not import historical data or pipeline schedules and does not run the updater notebook.
+Capacity Utilization can be deployed on its own or with other modules. The deployment notebook uses [RTI-specific bindings](../cicd/release/deploy_capacity_utilization.py) for its raw definitions; it does not import historical data or pipeline schedules and does not run the updater notebook.
 
 ## 2. A module is a contract, not just a pipeline
 
@@ -113,15 +114,13 @@ flowchart TB
     Flat["Composed deployment payload<br/>config / src / data"]
     Deploy["Deploy_FOS.ipynb<br/>Direct download or precomposed archives"]
     Workspace["Target Fabric workspace<br/>Items, folders, connections, schemas, initialization"]
-    Import["Dedicated Capacity Utilization importer<br/>Explicit workflow selection only"]
     Dev --> Export --> Payload --> Sync --> Release
     Release --> Select --> Compose --> Flat --> Deploy --> Workspace
-    Release -.-> Import --> Workspace
     classDef repository fill:#CFE4FA,stroke:#0078D4,color:#000000
     classDef processing fill:#DFF6DD,stroke:#107C10,color:#000000
     classDef runtime fill:#E8DAEF,stroke:#5C2D91,color:#000000
     class Payload,Release,Flat repository
-    class Export,Sync,Select,Compose,Deploy,Import processing
+    class Export,Sync,Select,Compose,Deploy processing
     class Dev,Workspace runtime
 ```
 

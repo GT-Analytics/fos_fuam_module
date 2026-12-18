@@ -88,10 +88,6 @@ jobs:
 
       - name: Validate deployment configuration
         run: |
-          $modules = @($env:SELECTED_MODULES.Split(',') | ForEach-Object { $_.Trim() })
-          if ($modules -contains 'capacity-utilization' -and $env:SELECTED_MODULES -ne 'capacity-utilization') {
-            throw "Select capacity-utilization by itself in Deploy FOS from Repo."
-          }
           $capacityName = "$env:FABRIC_CAPACITY_NAME".Trim()
           if (!$capacityName -or $capacityName -match '[\r\n]') {
             throw "Set the FABRIC_CAPACITY_NAME repository variable to the target Fabric capacity name."
@@ -195,15 +191,7 @@ jobs:
           }
           Write-Host "Configured group admin access for workspace '$workspaceName'."
 
-      - name: Import Capacity Utilization
-        if: env.SELECTED_MODULES == 'capacity-utilization'
-        shell: pwsh
-        run: |
-          python -m cicd.release.deploy_capacity_utilization --workspace "$env:FOS_WORKSPACE_NAME"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Deploy FOS via Python script
-        if: env.SELECTED_MODULES != 'capacity-utilization'
         shell: pwsh
         run: |
           $currentBranch = git branch --show-current
@@ -229,11 +217,7 @@ jobs:
         run: |
           $currentBranch = git branch --show-current
 
-          if ($env:SELECTED_MODULES -eq 'capacity-utilization') {
-            echo "## Capacity Utilization import completed" >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            echo "## FOS deployment notebook submitted" >> $env:GITHUB_STEP_SUMMARY
-          }
+          echo "## FOS deployment notebook submitted" >> $env:GITHUB_STEP_SUMMARY
           echo "" >> $env:GITHUB_STEP_SUMMARY
           echo "**Source Branch**: $currentBranch" >> $env:GITHUB_STEP_SUMMARY
           echo "**Target Workspace**: $env:FOS_WORKSPACE_NAME" >> $env:GITHUB_STEP_SUMMARY

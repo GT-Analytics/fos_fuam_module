@@ -17,21 +17,22 @@ Set `modules_to_deploy` in the common [Deploy_FOS.ipynb](../scripts/Deploy_FOS.i
 | Workspace, capacity, and active-item collection only | `"core"` | Core; no `FOS_Core_SM` or reports |
 | Tenant monitoring, historical metrics, and FOS reports | `"admin-monitoring"` | Core + Admin Monitoring |
 | Analyze Azure Fabric costs | `"cost-analysis"` | Cost Analysis |
-| Start with the default integrated suite | `"all"` | Core + Admin Monitoring + Cost Analysis |
+| Start with the default integrated suite | `"all"` | Core + Admin Monitoring + Cost Analysis + Capacity Utilization |
 | Allocate costs to consumption | `"cost-allocation"` | Core + Admin Monitoring + Cost Analysis + Cost Allocation |
+| Monitor real-time capacity events | `"capacity-utilization"` | Capacity Utilization only |
+| Monitor historical and real-time capacity usage | `"admin-monitoring,capacity-utilization"` | Core + Admin Monitoring + Capacity Utilization |
 
-`None` also selects the enabled default modules; `all` does **not** include every optional module.
+`None` also selects the enabled default modules. Cost Allocation remains opt-in.
 Explicit selections add declared dependencies. See [modular architecture](FOS_Modular_Architecture.md).
 
-**Capacity Utilization is a different path:** select `capacity-utilization` **alone** in **Actions > Deploy FOS from Repo**.
-It is `runner_only`; the common notebook does not import it.
-The dedicated importer does not import schedules or historical data and does not run the updater notebook.
+The notebook initially binds the Capacity Utilization Eventstream to the target workspace's capacity. To deploy the other default modules without it, select `"admin-monitoring,cost-analysis"`.
+Deployment does not import schedules or historical data and does not run the updater notebook.
 Review its sources, permissions, and scope before running the updater: it discovers **all accessible capacities**, not just one selected capacity.
 Do not blindly schedule it or treat its deployment as a working event feed.
 
 ## 2. Prepare only the prerequisites you need
 
-For regular modules, use a Fabric-capacity-backed target workspace and an identity allowed to create the required Fabric items.
+Use a Fabric-capacity-backed target workspace and an identity allowed to create the required Fabric items.
 Test on non-production capacity first. PPU/shared Pro workspaces are not a substitute for Fabric capacity.
 Review the [deployment guide](../how-to/How_to_deploy_FOS.md) and [authorization guide](../media/documentation/FOS_Authorization.md) for identity and tenant-setting details.
 
@@ -41,6 +42,7 @@ Review the [deployment guide](../how-to/How_to_deploy_FOS.md) and [authorization
 | Admin Monitoring | Admin API access/service-principal tenant settings; the runtime identity permissions described in the authorization guide; a working Capacity Metrics app workspace/model, appropriate workspace access, and XMLA read access. |
 | Cost Analysis | A populated Azure Cost Management FOCUS export or supported FinOps hubs source, plus storage/shortcut access. Creating exports requires the relevant Cost Management permissions. |
 | Cost Allocation | Both monitoring consumption and Azure Fabric cost sources, with overlapping dates and identifiable Azure Fabric capacities. |
+| Capacity Utilization | A deployment identity with capacity admin access on the target capacity to configure capacity event sources. |
 
 Core optionally supports workspace API mode **only without Admin Monitoring**.
 Choose the mode before the first deployment; an existing `FOS_Lakehouse` cannot simply be switched to another mode.
@@ -50,12 +52,12 @@ Cost Allocation inherits the prerequisites of its dependencies.
 Keep credentials in authorized Fabric connections/Key Vault, not notebook source or repository files.
 Do not copy development tenant IDs, resource IDs, or secrets into your environment.
 
-## 3. Deploy the selected regular modules
+## 3. Deploy the selected modules
 
 1. Download/import [scripts/Deploy_FOS.ipynb](../scripts/Deploy_FOS.ipynb) into the target FOS workspace.
 2. Review its parameter cell, repository/release source, target settings, and `modules_to_deploy`.
 3. Run the notebook and inspect all deployment/initialization results; resolve failures before proceeding.
-4. Verify the selected items, folders, and shared schema-enabled `FOS_Lakehouse` exist.
+4. Verify the selected items and folders, including the shared schema-enabled `FOS_Lakehouse` if your selection uses it.
 5. In **Manage connections and gateways**, configure credentials for the connections used by your selection and verify access.
 
 Regular modules share the FOS workspace and Lakehouse; they do not each require a new workspace.

@@ -10,8 +10,10 @@ import yaml
 
 if __package__:
     from .core_mode import configure_core_mode
+    from . import deploy_capacity_utilization
 else:
     from core_mode import configure_core_mode
+    import deploy_capacity_utilization
 
 
 UUID_NAMESPACE = uuid.NAMESPACE_DNS
@@ -304,8 +306,6 @@ def _select_modules(repo_root, declared_modules, selected_modules):
             module_id = pending.pop()
             if modules_by_id[module_id].get("export_only"):
                 raise CompositionError(f"Module '{module_id}' is export-only and cannot be deployed")
-            if modules_by_id[module_id].get("runner_only"):
-                raise CompositionError(f"Select '{module_id}' by itself in Deploy FOS from Repo.")
             manifest = _load_yaml(
                 repo_root / "config" / "modules" / module_id / "module.yaml"
             )
@@ -321,9 +321,6 @@ def _select_modules(repo_root, declared_modules, selected_modules):
     export_only = {module_id for module_id in selected_ids if modules_by_id[module_id].get("export_only")}
     if export_only:
         raise CompositionError(f"Export-only modules cannot be deployed: {sorted(export_only)}")
-    runner_only = {module_id for module_id in selected_ids if modules_by_id[module_id].get("runner_only")}
-    if runner_only:
-        raise CompositionError(f"These modules require an explicit Deploy FOS from Repo run: {sorted(runner_only)}")
     return sorted(
         (modules_by_id[module_id] for module_id in selected_ids),
         key=lambda module: (module.get("order", 0), module["id"]),
@@ -419,6 +416,18 @@ def compose_release(repo_root, output_root, selected_modules=None, core_api_mode
             module_deployment_order,
             src_dir,
         )
+        if module_id == deploy_capacity_utilization.MODULE:
+            deploy_capacity_utilization.validate_export(repo_root)
+            for entry in module_deployment_order:
+                if entry["name"] != f"{module_deployment_config['workspace']}.Workspace":
+                    entry["deployment_handler"] = module_id
+            shutil.copyfile(config_dir / "inventory.json", output_config / deploy_capacity_utilization.INVENTORY_FILE)
+            runtime = output_data / "fos_rti_deployment"
+            runtime.mkdir(exist_ok=True)
+            scripts = Path(__file__).resolve().parent
+            shutil.copyfile(scripts / "deploy_capacity_utilization.py", runtime / "__init__.py")
+            shutil.copyfile(scripts / "fabric_api.py", runtime / "fabric_api.py")
+
         deployment_config = _merge_deployment_config(
             deployment_config,
             module_deployment_config,

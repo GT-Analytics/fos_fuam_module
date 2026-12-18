@@ -116,10 +116,10 @@ Workspace mode also rejects non-empty legacy Core inventory without a compatible
 - [ ] Compare and reapply captured settings deliberately, adapting changed settings rather than blindly importing obsolete definitions.
 - [ ] Verify connection access, optional child activities, parameters, VariableLibrary values, schedules, model bindings, and owners again; leave schedules paused.
 
-### Separate path: raw RTI Capacity Utilization
+### Updating Capacity Utilization
 
-**Verified:** select `capacity-utilization` **alone** in **Actions > Deploy FOS from Repo**.
-The [dedicated importer](../cicd/release/deploy_capacity_utilization.py) matches existing items by type/name and calls `updateDefinition`, otherwise creates them.
+Include `capacity-utilization` in `modules_to_deploy` in [Deploy_FOS.ipynb](../scripts/Deploy_FOS.ipynb).
+The notebook's [RTI deployment handler](../cicd/release/deploy_capacity_utilization.py) matches existing items by type/name and calls `updateDefinition`, otherwise creates them.
 It recognizes the exported or sanitized KQL database name, checks its parent Eventhouse, and updates its definition; new databases use `Capacity_Utilization`.
 It rebinds Eventstream capacity/database, notebook pipeline references, dashboard, and saved KQL tab references.
 It imports no historical data or pipeline schedules, does not change existing schedules, and does not run the updater notebook.

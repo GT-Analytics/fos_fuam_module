@@ -20,9 +20,8 @@ Source: [deployment notebook](../scripts/Deploy_FOS.ipynb),
 | `current_branch` | `None` | With `git_repository_full_name`, rewrites matching raw GitHub references inside deployed definitions. |
 | `git_repository_full_name` | `None` | Repository owner/name for that rewrite; not a download-source selector. |
 
-Currently enabled modules are `core`, `admin-monitoring`, and `cost-analysis`.
+Currently enabled modules are `core`, `admin-monitoring`, `cost-analysis`, and `capacity-utilization`.
 `cost-allocation` is opt-in and adds Admin Monitoring and Cost Analysis dependencies.
-`capacity-utilization` is opt-in, `runner_only`, and uses the dedicated import below.
 Do not assume `"all"` includes disabled modules.
 
 Safe direct-notebook example (review the target and permissions first):
@@ -155,12 +154,12 @@ Edit via Spark against `FOS_Lakehouse`, not the read-only SQL analytics endpoint
 See [Deploy and Use](modules/cost-allocation/Deploy_and_Use.md) for columns, policy
 examples, prerequisites and validation. Allocated cost is a calculation, not a bill.
 
-## Capacity Utilization: dedicated import
+## Capacity Utilization: real-time bindings
 
-Select **only** `capacity-utilization` in Deploy FOS from Repo. The workflow invokes
-the [dedicated importer](../cicd/release/deploy_capacity_utilization.py), not the
-ordinary composed-notebook path. The target must already have a Fabric capacity.
-The importer binds the initial Eventstream to that capacity and rebinds database,
+Include `capacity-utilization` in `modules_to_deploy` in [Deploy_FOS.ipynb](../scripts/Deploy_FOS.ipynb).
+The target workspace must be on a Fabric capacity, and the deployment identity needs
+capacity admin access to configure its capacity event sources.
+The notebook binds the initial Eventstream to that capacity and rebinds database,
 dashboard and pipeline references. It imports six items; schedules are not imported
 or changed. Review existing matching items before importing: definitions can be updated.
 

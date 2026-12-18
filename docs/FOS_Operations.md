@@ -19,7 +19,7 @@ Practical draft for operators of the Fabric Observability Suite (FOS). Start wit
 
 Keep actual identifiers and configuration in a restricted operational inventory, not this public handbook. Record schedule time zones, parameter overrides, Variable Library value set, last accepted source dates, known gaps, and recovery decisions. Test the backup owner's access, including connection and model permissions; workspace membership alone does not establish every downstream permission.
 
-Default deployment includes `core`, `admin-monitoring` and `cost-analysis`. Optional `cost-allocation` brings Admin Monitoring and Cost Analysis, and transitively Core. Record the effective selection, not just the requested module.
+Default deployment includes `core`, `admin-monitoring`, `cost-analysis`, and `capacity-utilization`. Optional `cost-allocation` brings Admin Monitoring and Cost Analysis, and transitively Core. Record the effective selection, not just the requested module.
 
 ## 2. Daily schedule and success gates
 
@@ -31,9 +31,9 @@ Default deployment includes `core`, `admin-monitoring` and `cost-analysis`. Opti
 | Admin Monitoring | Schedule `Load_FOS_Data_E2E`. It calls the Core loaders; avoid a competing Core schedule against the same tables. | Check relevant child loads, especially capacity metrics and activities, and source-date coverage. Some dependencies use `Completed`, not `Succeeded`; a green top-level run is insufficient evidence of complete collection. |
 | Cost Analysis | Run `Load Cost_Analysis E2E` after the Azure FOCUS export is available. Recommended daily window: `FromMonth=-1`, `ToMonth=0`. | Confirm export delivery, readable `Files/focuscost`, successful child notebooks and expected dates/scopes in `cost.focus_fabric`. It can run independently of monitoring, but must finish before allocation. |
 | Cost Allocation, if selected | Run `Load_Cost_Allocation_E2E` after both monitoring and cost gates pass. | No overlapping allocation writers or upstream loads. Review run log, ERROR and WARN checks, mappings and reconciliation; then explicitly refresh `Cost_Allocation_SM` before publishing. |
-| Capacity Utilization, if selected | Use a separate RTI operating procedure; do not treat it as another historical daily load. | Verify intended Eventstream routing and incoming Eventhouse/dashboard data. The dedicated deployment imports no history or schedules and does not run the updater. |
+| Capacity Utilization, if selected | Use a separate RTI operating procedure; do not treat it as another historical daily load. | Verify intended Eventstream routing and incoming Eventhouse/dashboard data. Deployment imports no history or schedules and does not run the updater. |
 
-For Capacity Utilization, select `capacity-utilization` alone in the dedicated workflow path. Its updater discovers all accessible capacities: review scope, permissions and intended changes before running it. Do **not** schedule it casually as a daily health check.
+Capacity Utilization is included by default. Its updater discovers all accessible capacities: review scope, permissions and intended changes before running it. Do **not** schedule it casually as a daily health check.
 
 ### Configuration checks before scheduling
 

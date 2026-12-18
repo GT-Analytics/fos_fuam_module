@@ -1,10 +1,17 @@
+import ast
 import base64
 import json
+import os
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID
+from zipfile import ZipFile
 
+from cicd.release.compose_release import compose_release
 from cicd.release.deploy_capacity_utilization import deploy
 
 
@@ -12,6 +19,56 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CapacityUtilizationImportTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.payload = Path(temp.name) / "builtin"
+        self.summary = compose_release(ROOT, self.payload, "capacity-utilization")
+        self.order = json.loads((self.payload / "config" / "deployment_order.json").read_text(encoding="utf-8"))
+        self.entries = [entry for entry in self.order if entry.get("deployment_handler") == "capacity-utilization"]
+
+    def read_parts(self, name):
+        folder = self.payload / "src" / name
+        return {part.relative_to(folder).as_posix(): part.read_bytes() for part in folder.rglob("*") if part.is_file()}
+
+    def test_default_and_explicit_selections_compose_capacity_utilization(self):
+        mixed = self.payload.parent / "mixed"
+        modules = ["core", "admin-monitoring", "cost-analysis", "capacity-utilization"]
+        selections = (None, "all", "admin-monitoring,cost-analysis,capacity-utilization")
+
+        for index, selection in enumerate(selections):
+            with self.subTest(selection=selection):
+                output = mixed / str(index)
+                self.assertEqual(compose_release(ROOT, output, selection)["modules"], modules)
+                order = json.loads((output / "config" / "deployment_order.json").read_text(encoding="utf-8"))
+                self.assertEqual(sum(it["name"] == "FOS.Workspace" for it in order), 1)
+                self.assertEqual(order[-6:], self.entries)
+                self.assertTrue((output / "data" / "fos_rti_deployment" / "__init__.py").is_file())
+
+    def run_notebook(self, workspace_id, api):
+        zip_path = self.payload / "src.zip"
+        with ZipFile(zip_path, "w") as archive:
+            for entry in self.entries:
+                name = entry["name"]
+                for part, content in self.read_parts(name).items():
+                    archive.writestr(f"src/{name}/{part}", content)
+
+        notebook = json.loads((ROOT / "scripts" / "Deploy_FOS.ipynb").read_text(encoding="utf-8"))
+        sources = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
+        helpers = ast.parse(next(source for source in sources if "def copy_to_tmp(" in source))
+        zip_reader = next(node for node in helpers.body if isinstance(node, ast.FunctionDef) and node.name == "copy_to_tmp")
+        target = {
+            "base_path": self.payload, "trg_workspace_id": workspace_id, "deployment_order": self.order,
+            "src_workspace_name": "FOS", "source_connections": {}, "mapping_table": [],
+            "json": json, "Path": Path, "sys": sys, "os": os, "ZipFile": lambda _: ZipFile(zip_path),
+            "notebookutils": SimpleNamespace(credentials=SimpleNamespace(getToken=lambda _: "test-token")),
+        }
+        exec(compile(ast.Module(body=[zip_reader], type_ignores=[]), "<notebook zip reader>", "exec"), target)
+        deploy_cell = next(source for source in sources if "def deploy_capacity_utilization(" in source)
+        with patch.dict(sys.modules), patch.dict(os.environ), patch("subprocess.run", side_effect=api):
+            exec(compile(deploy_cell, "<notebook deployment>", "exec"), target)
+        return target["mapping_table"]
+
     def test_import_uses_target_bindings_without_importing_schedules(self):
         ids = {key: str(UUID(int=index)) for index, key in enumerate(
             ("workspace", "capacity", "Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard"), 1
@@ -21,35 +78,44 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         creates = []
         requests = {}
 
-        def api(endpoint, method="get", *, body=None):
+        def api(command, *, env, **kwargs):
+            self.assertEqual(command[:2], ["fab", "api"])
+            self.assertEqual(env["FAB_TOKEN"], "test-token")
+            endpoint = command[2]
+            method = command[command.index("-X") + 1]
+            status, reply = respond(endpoint, method, command)
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"status_code": status, "text": reply}))
+
+        def respond(endpoint, method, command):
             if method == "get":
+                if endpoint == workspace:
+                    return 200, {"displayName": "Target", "capacityId": ids["capacity"]}
+                if endpoint in {f"{workspace}/items", f"{workspace}/kqlDatabases"}:
+                    return 200, {"value": []}
                 self.assertEqual(endpoint, f"{workspace}/kqlDatabases/{ids['KQLDatabase']}")
-                return {"status_code": 200, "text": {
+                return 200, {
                     "displayName": "Capacity_Utilization", "properties": {"queryServiceUri": db_uri},
-                }}
+                }
+            body = json.loads(Path(command[command.index("-i") + 1]).read_text(encoding="utf-8"))
             payload = body["definition"]
             parts = {part["path"]: base64.b64decode(part["payload"]) for part in payload["parts"]}
             self.assertNotIn(".schedules", parts)
             if endpoint.endswith("/updateDefinition"):
                 requests["update-db"] = parts
-                return {"status_code": 200, "text": "(Empty)"}
+                return 200, "(Empty)"
             kind = body.get("type") or "KQLDatabase"
             creates.append(kind)
             requests[kind] = parts
             if kind == "Notebook":
                 self.assertEqual(payload["format"], "fabricGitSource")
-            return {"status_code": 201, "text": {"id": ids[kind]}}
+            return 201, {"id": ids[kind]}
 
-        lists = {
-            "workspaces": [{"id": ids["workspace"], "capacityId": ids["capacity"], "displayName": "Target"}],
-            f"{workspace}/items": [],
-            f"{workspace}/kqlDatabases": [],
-        }
-        with patch("cicd.release.deploy_capacity_utilization.fabric_api", side_effect=api), patch(
-            "cicd.release.deploy_capacity_utilization.list_records", side_effect=lists.__getitem__
-        ):
-            deploy(ROOT, "Target")
-
+        self.assertEqual(self.summary["modules"], ["capacity-utilization"])
+        mapping = self.run_notebook(ids["workspace"], api)
+        self.assertEqual(mapping, [
+            {"old_id": entry["fos_id"], "new_id": ids[entry["name"].rsplit(".", 1)[-1]]}
+            for entry in self.entries
+        ])
         self.assertEqual(creates, ["Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard"])
         self.assertEqual(json.loads(requests["KQLDatabase"]["DatabaseProperties.json"])["parentEventhouseItemId"], ids["Eventhouse"])
         stream = json.loads(requests["Eventstream"]["eventstream.json"])
@@ -70,14 +136,15 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         workspace_id, capacity_id, house_id, database_id = (str(UUID(int=i)) for i in range(1, 5))
         workspace = f"workspaces/{workspace_id}"
         lists = {
-            "workspaces": [{"id": workspace_id, "capacityId": capacity_id, "displayName": "Target"}],
             f"{workspace}/items": [{"id": house_id, "type": "Eventhouse", "displayName": "FOS_Eventhouse"}],
             f"{workspace}/kqlDatabases": [{"id": database_id, "type": "KQLDatabase",
                 "displayName": "Capacity_Utilization", "properties": {"parentEventhouseItemId": str(UUID(int=5))}}],
         }
-        with patch("cicd.release.deploy_capacity_utilization.fabric_api") as api, patch(
+        inventory = json.loads((self.payload / "config" / "capacity_utilization_inventory.json").read_text(encoding="utf-8"))
+        response = {"status_code": 200, "text": {"capacityId": capacity_id, "displayName": "Target"}}
+        with patch("cicd.release.deploy_capacity_utilization.fabric_api", return_value=response) as api, patch(
             "cicd.release.deploy_capacity_utilization.list_records", side_effect=lists.__getitem__
         ):
             with self.assertRaisesRegex(ValueError, "different Eventhouse"):
-                deploy(ROOT, "Target")
-        api.assert_not_called()
+                deploy(workspace_id, inventory, self.entries, self.read_parts)
+        api.assert_called_once_with(workspace)

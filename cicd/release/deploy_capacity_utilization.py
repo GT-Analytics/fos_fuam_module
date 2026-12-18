@@ -1,4 +1,4 @@
-"""Import the explicitly selected Capacity Utilization module via Fabric item APIs."""
+"""Deploy Capacity Utilization from the FOS notebook, or validate an export locally."""
 
 import argparse
 import base64
@@ -8,10 +8,14 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlparse
 
-from cicd.export_folder import completed_body, fabric_api, list_records, unique_named, wait_for_operation
+if __package__:
+    from .fabric_api import completed_body, fabric_api, list_records, wait_for_operation
+else:
+    from fabric_api import completed_body, fabric_api, list_records, wait_for_operation
 
 
 MODULE = "capacity-utilization"
+INVENTORY_FILE = "capacity_utilization_inventory.json"
 TYPES = ("Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard")
 CAPACITY_TYPES = {"FabricCapacityOverviewEvents", "FabricCapacityOperationEvents"}
 REQUIRED_PARTS = {
@@ -24,31 +28,44 @@ REQUIRED_PARTS = {
 }
 
 
-def read_payload(root):
+def validate_export(root):
     config = root / "config" / "modules" / MODULE
     order = json.loads((config / "deployment_order.json").read_text(encoding="utf-8"))
+    if sum(entry["name"] == "FOS.Workspace" for entry in order) != 1:
+        raise ValueError("Capacity Utilization needs one FOS.Workspace deployment entry.")
     inventory = json.loads((config / "inventory.json").read_text(encoding="utf-8"))
+    source = root / "src" / "modules" / MODULE
+
+    def read_parts(name):
+        folder = source / name
+        return {
+            path.relative_to(folder).as_posix(): path.read_bytes()
+            for path in folder.rglob("*")
+            if path.is_file()
+        }
+
+    prepare_payload(inventory, [entry for entry in order if entry["name"] != "FOS.Workspace"], read_parts)
+
+
+def read_payload(inventory, order, read_parts):
     items = inventory["items"]
     expected_names = [f"{item['displayName']}.{item['type']}" for item in items]
     if len(items) != len(TYPES) or set(item["type"] for item in items) != set(TYPES):
         raise ValueError("Capacity Utilization needs one exported item of each supported type.")
-    if len(order) != len(items) + 1 or {entry["name"] for entry in order} != {*expected_names, "FOS.Workspace"}:
+    if len(order) != len(items) or {entry["name"] for entry in order} != set(expected_names):
         raise ValueError("Capacity Utilization inventory and deployment order differ; review the new export.")
-    if tuple(entry["name"].rsplit(".", 1)[-1] for entry in order if entry["name"] != "FOS.Workspace") != TYPES:
+    if tuple(entry["name"].rsplit(".", 1)[-1] for entry in order) != TYPES:
         raise ValueError("Capacity Utilization deployment order does not match the import dependencies.")
 
     definitions = {}
-    source = root / "src" / "modules" / MODULE
     for item in items:
         kind = item["type"]
         name = f"{item['displayName']}.{kind}"
         if item["definition"] != name or any(char in name for char in "\\/:"):
             raise ValueError(f"Unexpected definition path for {name!r}.")
-        folder = source / name
         parts = {
-            path.relative_to(folder).as_posix(): path.read_bytes()
-            for path in folder.rglob("*")
-            if path.is_file() and path.name not in {".platform", ".schedules"}
+            path: content for path, content in read_parts(name).items()
+            if path.rsplit("/", 1)[-1] not in {".platform", ".schedules"}
         }
         missing = REQUIRED_PARTS[kind] - parts.keys()
         if missing:
@@ -135,8 +152,8 @@ def import_item(workspace, item, parts, records):
     return submit(f"{workspace}/items", {**payload, "type": kind, "displayName": name}, create=True)
 
 
-def prepare_payload(root):
-    items = read_payload(root)
+def prepare_payload(inventory, order, read_parts):
+    items = read_payload(inventory, order, read_parts)
     db_item, db_parts = items["KQLDatabase"]
     bind_eventstream(dict(items["Eventstream"][1]), "", db_item["id"], "")
     dashboard = json.loads(items["KQLDashboard"][1]["RealTimeDashboard.json"])
@@ -163,14 +180,14 @@ def prepare_payload(root):
     return items, dashboard, dashboard_source, queryset, pipeline
 
 
-def deploy(root, workspace_name):
-    items, dashboard, dashboard_source, queryset, pipeline = prepare_payload(root)
-    workspace_record = unique_named(list_records("workspaces"), workspace_name, "workspace")
-    workspace_id = str(uuid.UUID(workspace_record["id"]))
-    if not workspace_record.get("capacityId"):
-        raise ValueError(f"Target workspace {workspace_name!r} is not assigned to a Fabric capacity.")
-    capacity_id = str(uuid.UUID(workspace_record["capacityId"]))
+def deploy(workspace_id, inventory, order, read_parts):
+    items, dashboard, dashboard_source, queryset, pipeline = prepare_payload(inventory, order, read_parts)
+    workspace_id = str(uuid.UUID(workspace_id))
     workspace = f"workspaces/{workspace_id}"
+    workspace_record = completed_body(workspace, fabric_api(workspace))
+    if not workspace_record.get("capacityId"):
+        raise ValueError(f"Target workspace '{workspace_id}' is not assigned to a Fabric capacity.")
+    capacity_id = str(uuid.UUID(workspace_record["capacityId"]))
     records = list_records(f"{workspace}/items")
     db_item, db_parts = items["KQLDatabase"]
     db_name = re.sub(r"[^A-Za-z0-9._-]", "_", db_item["displayName"])
@@ -185,7 +202,7 @@ def deploy(root, workspace_name):
     for kind in set(TYPES) - {"KQLDatabase"}:
         matching_item(records, kind, {items[kind][0]["displayName"]})
 
-    print(f"Importing Capacity Utilization into {workspace_name}", flush=True)
+    print(f"Deploying Capacity Utilization into {workspace_record['displayName']}", flush=True)
     house_id = import_item(workspace, house, house_parts, records)
     properties = json.loads(db_parts["DatabaseProperties.json"])
     properties["parentEventhouseItemId"] = house_id
@@ -209,29 +226,28 @@ def deploy(root, workspace_name):
         submit(f"{endpoint}/updateDefinition", {"definition": definition(db_parts, "KQLDatabase")})
 
     bind_eventstream(items["Eventstream"][1], workspace_id, db_id, capacity_id)
-    import_item(workspace, *items["Eventstream"], records)
+    stream_id = import_item(workspace, *items["Eventstream"], records)
     notebook_id = import_item(workspace, *items["Notebook"], records)
     pipeline["properties"]["activities"][0]["typeProperties"].update(workspaceId=workspace_id, notebookId=notebook_id)
     write_json(items["DataPipeline"][1], "pipeline-content.json", pipeline)
-    import_item(workspace, *items["DataPipeline"], records)
+    pipeline_id = import_item(workspace, *items["DataPipeline"], records)
     dashboard["dataSources"] = [{
         "kind": "manual-kusto", "id": dashboard_source["id"], "name": dashboard_source["name"],
         "scopeId": "kusto", "clusterUri": query_uri, "database": database["displayName"],
     }]
     write_json(items["KQLDashboard"][1], "RealTimeDashboard.json", dashboard)
-    import_item(workspace, *items["KQLDashboard"], records)
+    dashboard_id = import_item(workspace, *items["KQLDashboard"], records)
     print("Imported six items. No pipeline schedules were imported or changed.", flush=True)
+    return {
+        items[kind][0]["definition"]: item_id
+        for kind, item_id in zip(TYPES, (house_id, db_id, stream_id, notebook_id, pipeline_id, dashboard_id))
+    }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--workspace")
-    mode.add_argument("--validate", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--validate", action="store_true", required=True)
+    parser.parse_args()
     repo_root = Path(__file__).resolve().parents[2]
-    if args.validate:
-        prepare_payload(repo_root)
-        print("Capacity Utilization inventory, deployment order, and source bindings validated.")
-    else:
-        deploy(repo_root, args.workspace)
+    validate_export(repo_root)
+    print("Capacity Utilization inventory, deployment order, and source bindings validated.")

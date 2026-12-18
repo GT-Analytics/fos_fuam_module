@@ -10,6 +10,7 @@ on:
       - 'config/modules/**'
       - 'data/modules/**'
       - 'docs/modules/**'
+      - 'scripts/Deploy_FOS.ipynb'
       - 'src/modules/**'
       - 'tests/**'
   workflow_dispatch:

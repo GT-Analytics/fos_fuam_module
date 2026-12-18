@@ -19,8 +19,6 @@ modules:
   - id: cost-allocation
     enabled: false
     order: 30
-  # Opt-in: its raw Real-Time Intelligence definitions are imported from GitHub Actions.
   - id: capacity-utilization
-    enabled: false
-    runner_only: true
+    enabled: true
     order: 40
