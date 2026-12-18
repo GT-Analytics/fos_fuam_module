@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from export_folder import FabricAPIError, FolderExportError, export_folder
+from export_folder import FabricAPIError, FolderExportError, export_folder, export_item
 
 parser = argparse.ArgumentParser(description="Export one FOS module from Fabric")
 parser.add_argument("--module", required=True, help="Module ID under cicd/modules")
@@ -181,7 +181,7 @@ for item in items:
     item_id = run_fab_command(f"get {src_workspace_name}.Workspace/{item} -q id", silently_continue=True, capture_output=True)
     if not item.endswith('.Lakehouse') and not item.endswith(".Environment"):
         if perform_export:
-            run_fab_command(  f"export {src_workspace_name}.Workspace/{item} -o {tmp_path} -f ", silently_continue=False)
+            export_item(Path(tmp_path), src_workspace_name, item)
         guids = process_file(os.path.join(tmp_path, item))
         add_item_to_inventory(item, item_id, guids)
         all_guids.update(guids)

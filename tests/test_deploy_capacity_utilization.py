@@ -15,7 +15,7 @@ from zipfile import ZipFile
 import yaml
 
 from cicd.release.compose_release import compose_release
-from cicd.release.deploy_capacity_utilization import deploy
+from cicd.release.deploy_capacity_utilization import definition, deploy, read_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]

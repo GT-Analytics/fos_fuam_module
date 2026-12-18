@@ -1,4 +1,4 @@
-workspace: 'FOS#fos_core'
+workspace: 'FOS#fos_util'
 connections:
   pbi_connection: fos pbi-service-api general
   fabric_connection: fos fabric-service-api general

@@ -22,7 +22,7 @@ REQUIRED_PARTS = {
     "Eventhouse": {"EventhouseProperties.json"},
     "KQLDatabase": {"DatabaseProperties.json", "DatabaseSchema.kql"},
     "Eventstream": {"eventstream.json", "eventstreamProperties.json"},
-    "Notebook": {"notebook-content.py"},
+    "Notebook": set(),
     "DataPipeline": {"pipeline-content.json"},
     "KQLDashboard": {"RealTimeDashboard.json"},
 }
@@ -68,6 +68,8 @@ def read_payload(inventory, order, read_parts):
             if path.rsplit("/", 1)[-1] not in {".platform", ".schedules"}
         }
         missing = REQUIRED_PARTS[kind] - parts.keys()
+        if kind == "Notebook" and not {"notebook-content.ipynb", "notebook-content.py"} & parts.keys():
+            missing.add("notebook-content.ipynb")
         if missing:
             raise ValueError(f"{name}: missing definition parts {sorted(missing)}.")
         definitions[kind] = (item, parts)
@@ -112,7 +114,7 @@ def definition(parts, kind):
         for name, content in sorted(parts.items())
     ]}
     if kind == "Notebook":
-        payload["format"] = "fabricGitSource"
+        payload["format"] = "ipynb" if "notebook-content.ipynb" in parts else "fabricGitSource"
     return payload
 
 

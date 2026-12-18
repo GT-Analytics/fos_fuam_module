@@ -1,22 +1,22 @@
 {
-  "properties": {
-    "activities": [
-      {
-        "type": "TridentNotebook",
-        "typeProperties": {
-          "notebookId": "03c8a39e-61f0-4cbc-85a8-a42cae90b3b9",
-          "workspaceId": "1661ceef-7a63-4dc6-ad64-e0eb542bc4d3"
-        },
-        "policy": {
-          "timeout": "0.12:00:00",
-          "retry": 0,
-          "retryIntervalInSeconds": 30,
-          "secureInput": false,
-          "secureOutput": false
-        },
-        "name": "Update Eventstream",
-        "dependsOn": []
-      }
-    ]
-  }
+    "properties": {
+        "activities": [
+            {
+                "type": "TridentNotebook",
+                "typeProperties": {
+                    "notebookId": "03c8a39e-61f0-4cbc-85a8-a42cae90b3b9",
+                    "workspaceId": "1661ceef-7a63-4dc6-ad64-e0eb542bc4d3"
+                },
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                },
+                "name": "Update Eventstream",
+                "dependsOn": []
+            }
+        ]
+    }
 }

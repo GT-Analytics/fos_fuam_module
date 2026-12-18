@@ -178,7 +178,7 @@ or changed. Review existing matching items before importing: definitions can be 
 New and existing Utilization items are placed in the **Capacity Utilization** folder.
 The KQL database moves with its parent Eventhouse rather than being moved separately.
 
-The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/notebook-content.py)
+The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/)
 subsequently discovers capacities using its execution identity and updates the
 Eventstream. Review that identity and capacity-admin scope before running/scheduling;
 the imported initial capacity binding is not a permanent manual capacity allowlist.

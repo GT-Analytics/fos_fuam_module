@@ -1,17 +1,17 @@
-"""Export an inventory and unmodified Fabric definitions for a folder-based module."""
+"""Discover folder-based module items and export them with Fabric CLI."""
 
-import base64
-import binascii
 import json
+import os
 import re
+import subprocess
 import tempfile
 import uuid
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 if __package__:
-    from .release.fabric_api import FabricAPIError, get_definition, list_records
+    from .release.fabric_api import FabricAPIError, list_records
 else:
-    from release.fabric_api import FabricAPIError, get_definition, list_records
+    from release.fabric_api import FabricAPIError, list_records
 
 
 class FolderExportError(ValueError):
@@ -60,25 +60,23 @@ def definition_path(name):
     return path
 
 
-def write_parts(target, response):
-    parts = response.get("definition", {}).get("parts")
-    if not parts:
-        raise FolderExportError("Fabric returned no definition parts.")
-    seen = set()
-    for part in parts:
-        path = definition_path(part["path"])
-        key = path.as_posix().casefold()
-        if key in seen or part["payloadType"] != "InlineBase64":
-            raise FolderExportError(f"Duplicate or unsupported Fabric definition part: {path}")
-        seen.add(key)
-        try:
-            data = base64.b64decode(part["payload"], validate=True)
-        except binascii.Error as error:
-            raise FolderExportError(f"Invalid Base64 for Fabric definition part: {path}") from error
-        output = target.joinpath(*path.parts)
-        output.parent.mkdir(parents=True, exist_ok=True)
-        with output.open("xb") as file:
-            file.write(data)
+def export_item(output, workspace_name, item_name):
+    output.mkdir(parents=True, exist_ok=True)
+    command = ["fab", "export", f"{workspace_name}.Workspace/{item_name}", "-o", str(output), "-f"]
+    result = subprocess.run(
+        command, capture_output=True, encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=600,
+    )
+    if result.returncode:
+        raise FolderExportError(
+            f"{item_name}: Fabric CLI export exited with {result.returncode}.\n"
+            f"stdout: {result.stdout.strip()}\nstderr: {result.stderr.strip()}"
+        )
+    target = output / item_name
+    if not target.is_dir() or not any(path.is_file() for path in target.rglob("*")):
+        raise FolderExportError(f"{item_name}: Fabric CLI exported no definition files.")
+    if item_name.endswith(".Notebook") and not (target / "notebook-content.ipynb").is_file():
+        raise FolderExportError(f"{item_name}: Fabric CLI did not export notebook-content.ipynb.")
 
 
 def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_name: str) -> None:
@@ -125,7 +123,6 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
             item_folder_id = item_folder_id or folder_id
             if item_folder_id not in scope:
                 raise FolderExportError(f"Fabric returned an item outside the requested folder: {item['displayName']!r}")
-            collection = "reflexes" if item_type == "Reflex" else "items"
             display_name = item["displayName"]
             relative = definition_path(f"{display_name}.{item_type}")
             if not display_name.strip() or len(relative.parts) != 1:
@@ -136,8 +133,7 @@ def export_folder(repo_root: Path, module_id: str, workspace_name: str, folder_n
             source_names.add(name_key)
             print(f"Exporting {item['displayName']} ({item_type})", flush=True)
             try:
-                response = get_definition(f"{workspace}/{collection}/{item_id}/getDefinition")
-                write_parts(definitions.joinpath(*relative.parts), response)
+                export_item(definitions, workspace_name, relative.name)
             except (FabricAPIError, FolderExportError) as error:
                 raise FolderExportError(f"{item['displayName']} ({item_type}): {error}") from error
             entry = {
