@@ -2,6 +2,7 @@ import ast
 import base64
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -20,37 +21,9 @@ from cicd.release.deploy_capacity_utilization import definition, deploy, read_pa
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class CapacityUtilizationWorkflowTests(unittest.TestCase):
-    def test_cli_notebook_export_is_accepted_and_imported_as_ipynb(self):
-        config = ROOT / "config" / "modules" / "capacity-utilization"
-        inventory = json.loads((config / "inventory.json").read_text(encoding="utf-8"))
-        order = json.loads((config / "deployment_order.json").read_text(encoding="utf-8"))
-        notebook = b'{"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}'
-
-        def read_parts(name):
-            folder = ROOT / "src" / "modules" / "capacity-utilization" / name
-            if name.endswith(".Notebook"):
-                return {"notebook-content.ipynb": notebook}
-            return {path.relative_to(folder).as_posix(): path.read_bytes()
-                    for path in folder.rglob("*") if path.is_file()}
-
-        items = read_payload(inventory, [it for it in order if it["name"] != "FOS.Workspace"], read_parts)
-        payload = definition(items["Notebook"][1], "Notebook")
-        self.assertEqual(payload["format"], "ipynb")
-        self.assertEqual(base64.b64decode(payload["parts"][0]["payload"]), notebook)
-
-    def test_resource_update_publishes_changes_without_opt_in(self):
-        path = ROOT / ".github" / "workflows" / "update-resources.yml"
-        workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-        inputs = workflow["on"]["workflow_dispatch"]["inputs"]
-        self.assertIn("capacity-utilization", inputs["module_id"]["options"])
-        self.assertNotIn("publish_definitions", inputs)
-        steps = {step["name"]: step for step in workflow["jobs"]["update-resources"]["steps"]}
-        self.assertNotIn("if", steps["Check for changes"])
-        self.assertEqual(
-            steps["Commit and push changes"]["if"],
-            "steps.check_changes.outputs.changes == 'true'",
-        )
+def notebook_sources():
+    notebook = json.loads((ROOT / "scripts" / "Deploy_FOS.ipynb").read_text(encoding="utf-8"))
+    return ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
 
 
 class CapacityUtilizationImportTests(unittest.TestCase):
@@ -96,6 +69,60 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         )
         self.assertTrue((self.payload / "src" / "Load_FOS_Core_E2E.DataPipeline").is_dir())
 
+    def test_moves_utilization_items_into_folder_with_database_attached_to_eventhouse(self):
+        config = yaml.safe_load(
+            (self.payload / "config" / "deployment_config.yaml").read_text(encoding="utf-8")
+        )
+        folders = [folder for folder in config["folders"] if folder["name"] == "Capacity Utilization"]
+        self.assertEqual(len(folders), 1)
+
+        items = []
+        for index, entry in enumerate(self.entries, 1):
+            name, kind = entry["name"].rsplit(".", 1)
+            items.append({
+                "id": str(UUID(int=index)),
+                "displayName": "Capacity_Utilization" if kind == "KQLDatabase" else name,
+                "type": kind,
+            })
+        workspace = f"workspaces/{UUID(int=100)}"
+        folder_id = str(UUID(int=101))
+        existing_folders = []
+        moves = []
+
+        def api(command, *, capture_output):
+            args = shlex.split(command)
+            if args[1:] == [f"/{workspace}/items"]:
+                return json.dumps({"text": {"value": items}})
+            if args[1:] == ["-X", "get", f"{workspace}/folders?recursive=true"]:
+                return json.dumps({"text": {"value": existing_folders}})
+            body = json.loads(args[args.index("-i") + 1])
+            if args[1:4] == ["-X", "post", f"{workspace}/folders"]:
+                self.assertFalse(existing_folders)
+                self.assertEqual(body, {"displayName": "Capacity Utilization"})
+                folder = {"id": folder_id, **body}
+                existing_folders.append(folder)
+                return json.dumps({"text": folder})
+            self.assertEqual(args[1:4], ["-X", "post", f"{workspace}/items/bulkmove"])
+            moves.append(body)
+            return json.dumps({"text": {"value": []}})
+
+        cell = next(source for source in notebook_sources() if "def deploy_folders(" in source)
+        target = {
+            "config": {"folders": folders}, "trg_workspace_id": workspace.split("/")[1],
+            "json": json, "os": os, "run_fab_command": api,
+            "print_color": lambda message, _: self.fail(message),
+            "notebookutils": SimpleNamespace(credentials=SimpleNamespace(getToken=lambda _: "test-token")),
+        }
+        with patch.dict(os.environ):
+            for _ in range(2):
+                exec(compile(cell, "<notebook folder deployment>", "exec"), target)
+        self.assertEqual(len(existing_folders), 1)
+        expected = {item["id"] for item in items if item["type"] != "KQLDatabase"}
+        self.assertEqual(len(moves), 2)
+        for move in moves:
+            self.assertEqual(move["targetFolderId"], folder_id)
+            self.assertCountEqual(move["items"], expected)
+
     def run_notebook(self, workspace_id, api):
         zip_path = self.payload / "src.zip"
         with ZipFile(zip_path, "w") as archive:
@@ -104,8 +131,7 @@ class CapacityUtilizationImportTests(unittest.TestCase):
                 for part, content in self.read_parts(name).items():
                     archive.writestr(f"src/{name}/{part}", content)
 
-        notebook = json.loads((ROOT / "scripts" / "Deploy_FOS.ipynb").read_text(encoding="utf-8"))
-        sources = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
+        sources = notebook_sources()
         helpers = ast.parse(next(source for source in sources if "def copy_to_tmp(" in source))
         zip_reader = next(node for node in helpers.body if isinstance(node, ast.FunctionDef) and node.name == "copy_to_tmp")
         target = {

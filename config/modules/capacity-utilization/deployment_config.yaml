@@ -1,1 +1,10 @@
 workspace: FOS
+
+folders:
+  - name: Capacity Utilization
+    items:
+      - FOS_Eventhouse.Eventhouse
+      - CapacityEvents_Eventstream.Eventstream
+      - Capacity Events Update Eventstream.Notebook
+      - Capacity Events Update Eventstream.DataPipeline
+      - Capacity Monitoring.KQLDashboard
