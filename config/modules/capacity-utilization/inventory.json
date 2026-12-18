@@ -1,70 +1,48 @@
 {
-  "workspace": "FOS#fos_v_0_9",
-  "rootFolderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-  "folders": [
-    {
-      "id": "977a9ba7-a7ac-4104-94cc-50a18ae656db",
-      "displayName": "data-stores",
-      "parentFolderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa"
-    },
-    {
-      "id": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "displayName": "fpm-capacity-events"
-    },
-    {
-      "id": "17bf7fdc-7175-4e54-a128-b1986295ca36",
-      "displayName": "setup",
-      "parentFolderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa"
-    },
-    {
-      "id": "668cf399-7b13-469b-9708-bdc4f64e04ec",
-      "displayName": "stream",
-      "parentFolderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa"
-    }
-  ],
+  "workspace": "FOS#fos_util_2",
   "items": [
     {
-      "id": "29f47136-b9cd-4d56-9af9-0482ecc62875",
+      "id": "f2c955e4-630d-4769-bb52-da46e3926fe5",
       "displayName": "Capacity Events Update Eventstream",
       "type": "DataPipeline",
-      "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Capacity Events Update Eventstream.DataPipeline"
+      "definition": "Capacity Events Update Eventstream.DataPipeline",
+      "folderId": "e0c34402-e6f5-4600-925c-b00dcbf449bd"
     },
     {
-      "id": "03c8a39e-61f0-4cbc-85a8-a42cae90b3b9",
+      "id": "70c4a77a-2aa5-48d1-ac9e-b0f64210637c",
       "displayName": "Capacity Events Update Eventstream",
       "type": "Notebook",
-      "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Capacity Events Update Eventstream.Notebook"
+      "definition": "Capacity Events Update Eventstream.Notebook",
+      "folderId": "e0c34402-e6f5-4600-925c-b00dcbf449bd"
     },
     {
-      "id": "8cd90fb3-afa0-4a1e-b7a4-ed0c12920629",
+      "id": "1c24cb1b-0202-4214-b217-a372b6be412a",
       "displayName": "Capacity Monitoring",
       "type": "KQLDashboard",
-      "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Capacity Monitoring.KQLDashboard"
+      "definition": "Capacity Monitoring.KQLDashboard",
+      "folderId": "e0c34402-e6f5-4600-925c-b00dcbf449bd"
     },
     {
-      "id": "0191f56b-7798-48f8-b94d-17bca727895b",
-      "displayName": "Capacity Utilization",
-      "type": "KQLDatabase",
-      "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "Capacity Utilization.KQLDatabase",
-      "parentEventhouseItemId": "a4beb4c6-a023-4a6b-ac1b-48632d0020b2"
-    },
-    {
-      "id": "95750d79-6d75-447d-bc53-2096fddbe7d7",
+      "id": "36f8e883-cab4-4ab5-a47b-c5d6dc68b415",
       "displayName": "CapacityEvents_Eventstream",
       "type": "Eventstream",
-      "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "CapacityEvents_Eventstream.Eventstream"
+      "definition": "CapacityEvents_Eventstream.Eventstream",
+      "folderId": "e0c34402-e6f5-4600-925c-b00dcbf449bd"
     },
     {
-      "id": "a4beb4c6-a023-4a6b-ac1b-48632d0020b2",
+      "id": "0d41889d-14cc-47d9-86c2-fed0b85621da",
+      "displayName": "Capacity_Utilization",
+      "type": "KQLDatabase",
+      "definition": "Capacity_Utilization.KQLDatabase",
+      "folderId": "e0c34402-e6f5-4600-925c-b00dcbf449bd",
+      "parentEventhouseItemId": "e1679222-0e80-4250-a7ce-ce087959d8f1"
+    },
+    {
+      "id": "e1679222-0e80-4250-a7ce-ce087959d8f1",
       "displayName": "FOS_Eventhouse",
       "type": "Eventhouse",
-      "folderId": "34baf76a-a2ff-4af0-a778-bc151f0048fa",
-      "definition": "FOS_Eventhouse.Eventhouse"
+      "definition": "FOS_Eventhouse.Eventhouse",
+      "folderId": "e0c34402-e6f5-4600-925c-b00dcbf449bd"
     }
   ]
 }

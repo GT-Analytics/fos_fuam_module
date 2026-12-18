@@ -4,8 +4,8 @@
             {
                 "type": "TridentNotebook",
                 "typeProperties": {
-                    "notebookId": "03c8a39e-61f0-4cbc-85a8-a42cae90b3b9",
-                    "workspaceId": "1661ceef-7a63-4dc6-ad64-e0eb542bc4d3"
+                    "notebookId": "70c4a77a-2aa5-48d1-ac9e-b0f64210637c",
+                    "workspaceId": "04df2308-28f2-4064-8a43-2d0cab5a020d"
                 },
                 "policy": {
                     "timeout": "0.12:00:00",

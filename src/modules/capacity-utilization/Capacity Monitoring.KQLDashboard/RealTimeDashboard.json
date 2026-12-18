@@ -1733,13 +1733,12 @@
     ],
     "dataSources": [
         {
-            "kind": "kusto-trident",
+            "kind": "manual-kusto",
+            "id": "8a9a70d8-02b9-4236-85be-90fa83a60c8e",
             "name": "Capacity Utilization",
-            "clusterUri": "https://trd-rs2fppjpw7f1j9zhk1.z8.kusto.fabric.microsoft.com",
-            "databaseArtifactId": "a9b83572-e3ac-44ac-ab6d-2f7979eeb982",
-            "database": "0191f56b-7798-48f8-b94d-17bca727895b",
-            "workspace": "1661ceef-7a63-4dc6-ad64-e0eb542bc4d3",
-            "id": "8a9a70d8-02b9-4236-85be-90fa83a60c8e"
+            "scopeId": "kusto",
+            "clusterUri": "https://trd-xr7wsp4nbdy82p1va8.z7.kusto.fabric.microsoft.com",
+            "database": "Capacity_Utilization"
         }
     ],
     "pages": [
