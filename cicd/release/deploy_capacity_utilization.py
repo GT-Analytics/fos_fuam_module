@@ -118,6 +118,31 @@ def definition(parts, kind):
     return payload
 
 
+def bind_notebook(parts, workspace_id, lakehouse_id):
+    binding = {
+        "default_lakehouse": lakehouse_id,
+        "default_lakehouse_name": "FOS_Lakehouse",
+        "default_lakehouse_workspace_id": workspace_id,
+        "known_lakehouses": [{"id": lakehouse_id}],
+    }
+    if "notebook-content.ipynb" in parts:
+        notebook = json.loads(parts["notebook-content.ipynb"])
+        notebook.setdefault("metadata", {}).setdefault("dependencies", {})["lakehouse"] = binding
+        write_json(parts, "notebook-content.ipynb", notebook)
+    else:
+        name = "notebook-content.py"
+        source = parts[name].decode("utf-8")
+        metadata = re.search(r"(?m)(?:^# META [^\r\n]*(?:\r?\n|$))+", source)
+        if metadata is None:
+            raise ValueError("Capacity Utilization notebook is missing its Fabric metadata header.")
+        header = json.loads("".join(
+            line.removeprefix("# META ") for line in metadata.group().splitlines()
+        ))
+        header.setdefault("dependencies", {})["lakehouse"] = binding
+        replacement = "".join(f"# META {line}\n" for line in json.dumps(header, indent=2).splitlines())
+        parts[name] = (source[:metadata.start()] + replacement + source[metadata.end():]).encode("utf-8")
+
+
 def submit(endpoint, body, *, create=False):
     response = fabric_api(endpoint, "post", body=body)
     status = response["status_code"]
@@ -198,6 +223,10 @@ def deploy(workspace_id, inventory, order, read_parts):
         raise ValueError(f"Target workspace '{workspace_id}' is not assigned to a Fabric capacity.")
     capacity_id = str(uuid.UUID(workspace_record["capacityId"]))
     records = list_records(f"{workspace}/items")
+    lakehouse = matching_item(records, "Lakehouse", {"FOS_Lakehouse"})
+    if lakehouse is None:
+        raise ValueError("Target FOS_Lakehouse was not found; deploy Core before Capacity Utilization.")
+    bind_notebook(items["Notebook"][1], workspace_id, lakehouse["id"])
     db_item, db_parts = items["KQLDatabase"]
     db_name = re.sub(r"[^A-Za-z0-9._-]", "_", db_item["displayName"])
     existing_db = matching_item(
