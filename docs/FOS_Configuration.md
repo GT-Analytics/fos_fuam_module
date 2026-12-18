@@ -176,7 +176,7 @@ The notebook binds the initial Eventstream to that capacity and rebinds database
 dashboard and pipeline references. It imports six items; schedules are not imported
 or changed. Review existing matching items before importing: definitions can be updated.
 
-The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/notebook-content.py)
+The [capacity update notebook](../src/modules/capacity-utilization/Capacity%20Events%20Update%20Eventstream.Notebook/)
 subsequently discovers capacities using its execution identity and updates the
 Eventstream. Review that identity and capacity-admin scope before running/scheduling;
 the imported initial capacity binding is not a permanent manual capacity allowlist.

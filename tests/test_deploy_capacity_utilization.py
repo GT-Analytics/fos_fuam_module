@@ -14,13 +14,31 @@ from zipfile import ZipFile
 import yaml
 
 from cicd.release.compose_release import compose_release
-from cicd.release.deploy_capacity_utilization import deploy
+from cicd.release.deploy_capacity_utilization import definition, deploy, read_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class CapacityUtilizationWorkflowTests(unittest.TestCase):
+    def test_cli_notebook_export_is_accepted_and_imported_as_ipynb(self):
+        config = ROOT / "config" / "modules" / "capacity-utilization"
+        inventory = json.loads((config / "inventory.json").read_text(encoding="utf-8"))
+        order = json.loads((config / "deployment_order.json").read_text(encoding="utf-8"))
+        notebook = b'{"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}'
+
+        def read_parts(name):
+            folder = ROOT / "src" / "modules" / "capacity-utilization" / name
+            if name.endswith(".Notebook"):
+                return {"notebook-content.ipynb": notebook}
+            return {path.relative_to(folder).as_posix(): path.read_bytes()
+                    for path in folder.rglob("*") if path.is_file()}
+
+        items = read_payload(inventory, [it for it in order if it["name"] != "FOS.Workspace"], read_parts)
+        payload = definition(items["Notebook"][1], "Notebook")
+        self.assertEqual(payload["format"], "ipynb")
+        self.assertEqual(base64.b64decode(payload["parts"][0]["payload"]), notebook)
+
     def test_resource_update_publishes_changes_without_opt_in(self):
         path = ROOT / ".github" / "workflows" / "update-resources.yml"
         workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)

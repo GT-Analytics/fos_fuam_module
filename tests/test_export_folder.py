@@ -1,12 +1,12 @@
-import base64
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID
 
-from cicd.export_folder import FolderExportError, export_folder
+from cicd.export_folder import FolderExportError, export_folder, export_item
 
 
 class FolderExportTests(unittest.TestCase):
@@ -22,13 +22,12 @@ class FolderExportTests(unittest.TestCase):
             str(UUID(int=value)) for value in range(1, 9)
         )
         self.calls = []
-        self.invalid_path = None
+        self.fail_export = False
         self.duplicate_item = False
 
     def api(self, endpoint, method="get", params=None):
         self.calls.append((endpoint, method))
         workspace = f"workspaces/{self.workspace_id}"
-        operation = f"operations/{self.stream_id}"
         house = {"id": self.house_id, "displayName": "Eventhouse", "type": "Eventhouse", "folderId": self.child_folder}
         records = {
             "workspaces": [{"id": self.workspace_id, "displayName": "Example"}],
@@ -58,25 +57,27 @@ class FolderExportTests(unittest.TestCase):
             if params.get("continuationToken") == token:
                 return {"status_code": 200, "text": {"value": records[endpoint][1:]}}
             return {"status_code": 200, "text": {"value": records[endpoint][:1], "continuationToken": token}}
-        if endpoint == f"{workspace}/items/{self.stream_id}/getDefinition":
-            return {"status_code": 202, "headers": {"X-MS-Operation-Id": self.stream_id, "Retry-After": "1"}}
-        if endpoint == operation:
-            return {"status_code": 200, "text": {"status": "Succeeded"}}
-        if method == "get" and endpoint != f"{operation}/result":
-            return {"status_code": 200, "text": {"value": records[endpoint]}}
-        self.assertIn(endpoint, {
-            f"{workspace}/items/{item_id}/getDefinition" for item_id in (self.house_id, self.db_id)
-        } | {f"{workspace}/reflexes/{self.reflex_id}/getDefinition", f"{operation}/result"})
-        path = self.invalid_path if self.invalid_path and self.stream_id in endpoint else "nested/definition.bin"
-        return {"status_code": 200, "text": {"definition": {"parts": [{
-            "path": path,
-            "payloadType": "InlineBase64",
-            "payload": base64.b64encode(b"\x00\xff").decode(),
-        }]}}}
+        self.assertEqual(method, "get")
+        return {"status_code": 200, "text": {"value": records[endpoint]}}
+
+    def cli_export(self, command, **kwargs):
+        self.assertEqual(command[:2], ["fab", "export"])
+        self.assertEqual(command[-1], "-f")
+        self.assertTrue(command[2].startswith("Example.Workspace/"))
+        name = command[2].split("/", 1)[1]
+        if self.fail_export and name == "Same name.Eventstream":
+            return SimpleNamespace(returncode=1, stderr="Export failed")
+        target = Path(command[4]) / name / "nested" / "definition.bin"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"\x00\xff")
+        return SimpleNamespace(returncode=0, stderr="")
 
     def test_exports_nested_items_and_child_database_without_name_collisions(self):
-        with patch("cicd.release.fabric_api.fabric_api", self.api), patch("cicd.release.fabric_api.time.sleep"):
+        with patch("cicd.release.fabric_api.fabric_api", self.api), patch(
+            "cicd.export_folder.subprocess.run", side_effect=self.cli_export
+        ) as export:
             export_folder(self.root, self.module_id, "Example", "export")
+        self.assertEqual(export.call_count, 4)
         inventory = json.loads(self.catalog.read_text(encoding="utf-8"))
         items = {item["id"]: item for item in inventory["items"]}
         self.assertEqual(set(items), {self.house_id, self.db_id, self.stream_id, self.reflex_id})
@@ -92,21 +93,54 @@ class FolderExportTests(unittest.TestCase):
             path = self.source / item["definition"] / "nested" / "definition.bin"
             self.assertEqual(path.read_bytes(), b"\x00\xff")
 
-    def test_bad_definition_does_not_replace_existing_export(self):
+    def test_failed_cli_export_does_not_replace_existing_export(self):
         self.source.mkdir(parents=True)
         (self.source / "old.txt").write_text("keep", encoding="utf-8")
         self.catalog.write_text("{}", encoding="utf-8")
-        self.invalid_path = "../escape"
-        with patch("cicd.release.fabric_api.fabric_api", self.api), patch("cicd.release.fabric_api.time.sleep"):
-            with self.assertRaisesRegex(FolderExportError, r"Same name.*Unsafe"):
+        self.fail_export = True
+        with patch("cicd.release.fabric_api.fabric_api", self.api), patch(
+            "cicd.export_folder.subprocess.run", side_effect=self.cli_export
+        ):
+            with self.assertRaisesRegex(FolderExportError, r"Same name.*export exited with 1"):
                 export_folder(self.root, self.module_id, "Example", "export")
         self.assertEqual((self.source / "old.txt").read_text(encoding="utf-8"), "keep")
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), "{}")
 
     def test_refuses_case_insensitive_source_name_collision(self):
         self.duplicate_item = True
-        with patch("cicd.release.fabric_api.fabric_api", self.api), patch("cicd.release.fabric_api.time.sleep"):
+        with patch("cicd.release.fabric_api.fabric_api", self.api), patch(
+            "cicd.export_folder.subprocess.run", side_effect=self.cli_export
+        ):
             with self.assertRaisesRegex(FolderExportError, "Duplicate source folder"):
                 export_folder(self.root, self.module_id, "Example", "export")
         self.assertFalse(self.source.exists())
         self.assertFalse(self.catalog.exists())
+
+    def test_notebook_uses_cli_export_and_preserves_ipynb(self):
+        content = '{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}'
+
+        def export(command, **kwargs):
+            self.assertEqual(command, [
+                "fab", "export", "Example.Workspace/Update.Notebook", "-o", str(self.root), "-f",
+            ])
+            target = self.root / "Update.Notebook"
+            target.mkdir()
+            (target / "notebook-content.ipynb").write_text(content, encoding="utf-8")
+            return SimpleNamespace(returncode=0, stderr="")
+
+        with patch("cicd.export_folder.subprocess.run", side_effect=export):
+            export_item(self.root, "Example", "Update.Notebook")
+        self.assertEqual(
+            (self.root / "Update.Notebook" / "notebook-content.ipynb").read_text(encoding="utf-8"),
+            content,
+        )
+
+    def test_rejects_empty_or_non_ipynb_notebook_export(self):
+        with patch("cicd.export_folder.subprocess.run", return_value=SimpleNamespace(returncode=0)):
+            with self.assertRaisesRegex(FolderExportError, "no definition files"):
+                export_item(self.root, "Example", "Update.Notebook")
+            target = self.root / "Update.Notebook"
+            target.mkdir()
+            (target / "notebook-content.py").write_text("print('old')", encoding="utf-8")
+            with self.assertRaisesRegex(FolderExportError, "did not export notebook-content.ipynb"):
+                export_item(self.root, "Example", "Update.Notebook")
