@@ -173,7 +173,13 @@ Include `capacity-utilization` in `modules_to_deploy` in [Deploy_FOS.ipynb](../s
 The target workspace must be on a Fabric capacity, and the deployment identity needs
 capacity admin access to configure its capacity event sources.
 The notebook binds the initial Eventstream to that capacity and rebinds database,
-dashboard and pipeline references. It imports six items; schedules are not imported
+dashboard and pipeline references. It also replaces the updater notebook's default
+and known Lakehouse bindings with the target workspace's `FOS_Lakehouse` on both
+creation and update, preserving other notebook dependencies. The target Lakehouse
+must already exist (Core deploys it); a missing or ambiguous match stops the import.
+Raw exports retain source IDs, so rerun deployment from a release containing this
+binding fix to repair an existing notebook attachment; re-exporting alone will not
+repair it. It imports six items; schedules are not imported
 or changed. Review existing matching items before importing: definitions can be updated.
 New and existing Utilization items are placed in the **Capacity Utilization** folder.
 The KQL database moves with its parent Eventhouse rather than being moved separately.

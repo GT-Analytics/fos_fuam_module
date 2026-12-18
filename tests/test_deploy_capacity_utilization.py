@@ -16,7 +16,7 @@ from zipfile import ZipFile
 import yaml
 
 from cicd.release.compose_release import compose_release
-from cicd.release.deploy_capacity_utilization import definition, deploy, prepare_payload, read_payload
+from cicd.release.deploy_capacity_utilization import bind_notebook, definition, deploy, prepare_payload, read_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,7 +165,9 @@ class CapacityUtilizationRoundTripTests(unittest.TestCase):
             return ids[item["type"]]
 
         with patch("cicd.release.deploy_capacity_utilization.fabric_api", side_effect=api), patch(
-            "cicd.release.deploy_capacity_utilization.list_records", return_value=[]
+            "cicd.release.deploy_capacity_utilization.list_records", side_effect=lambda endpoint: [
+                {"id": str(UUID(int=102)), "type": "Lakehouse", "displayName": "FOS_Lakehouse"}
+            ] if endpoint.endswith("/items") else []
         ), patch("cicd.release.deploy_capacity_utilization.submit", side_effect=submit), patch(
             "cicd.release.deploy_capacity_utilization.import_item", side_effect=import_item
         ):
@@ -216,6 +218,48 @@ class CapacityUtilizationRoundTripTests(unittest.TestCase):
         database_parts["EmbeddedRealTimeQueryset.json"] = json.dumps(queryset).encode("utf-8")
         with self.assertRaisesRegex(ValueError, "embedded KQL query set uses an external database"):
             self.prepare()
+
+
+class NotebookLakehouseBindingTests(unittest.TestCase):
+    def test_both_formats_replace_source_attachment_and_preserve_other_dependencies(self):
+        metadata = {
+            "kernel_info": {"name": "jupyter"},
+            "dependencies": {
+                "environment": {"environmentId": "keep"},
+                "lakehouse": {
+                    "default_lakehouse": "old-lakehouse",
+                    "default_lakehouse_workspace_id": "old-workspace",
+                    "known_lakehouses": [{"id": "old-lakehouse"}, {"id": "other-old-lakehouse"}],
+                },
+            },
+        }
+        source = "# Fabric notebook source\n# METADATA ********************\n"
+        source += "".join(f"# META {line}\n" for line in json.dumps(metadata, indent=2).splitlines())
+        cell = "\n# CELL ********************\nprint('unchanged')\n"
+        for name, content in (
+            ("notebook-content.ipynb", json.dumps({"metadata": metadata, "cells": []}).encode()),
+            ("notebook-content.py", (source + cell).encode()),
+        ):
+            with self.subTest(format=name):
+                parts = {name: content}
+                bind_notebook(parts, "target-workspace", "target-lakehouse")
+                if name.endswith(".ipynb"):
+                    result = json.loads(parts[name])["metadata"]
+                else:
+                    text = parts[name].decode()
+                    self.assertTrue(text.endswith(cell))
+                    result = json.loads("".join(
+                        line.removeprefix("# META ") for line in text.splitlines()
+                        if line.startswith("# META ")
+                    ))
+                self.assertEqual(result["kernel_info"], metadata["kernel_info"])
+                self.assertEqual(result["dependencies"]["environment"], {"environmentId": "keep"})
+                self.assertEqual(result["dependencies"]["lakehouse"], {
+                    "default_lakehouse": "target-lakehouse",
+                    "default_lakehouse_name": "FOS_Lakehouse",
+                    "default_lakehouse_workspace_id": "target-workspace",
+                    "known_lakehouses": [{"id": "target-lakehouse"}],
+                })
 
 
 class CapacityUtilizationImportTests(unittest.TestCase):
@@ -339,8 +383,14 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         return target["mapping_table"]
 
     def test_import_uses_target_bindings_without_importing_schedules(self):
+        self.assert_target_bindings()
+
+    def test_update_repairs_existing_notebook_lakehouse_binding(self):
+        self.assert_target_bindings(existing_notebook=True)
+
+    def assert_target_bindings(self, existing_notebook=False):
         ids = {key: str(UUID(int=index)) for index, key in enumerate(
-            ("workspace", "capacity", "Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard"), 1
+            ("workspace", "capacity", "Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard", "Lakehouse"), 1
         )}
         workspace = f"workspaces/{ids['workspace']}"
         db_uri = "https://target.kusto.fabric.microsoft.com"
@@ -359,7 +409,14 @@ class CapacityUtilizationImportTests(unittest.TestCase):
             if method == "get":
                 if endpoint == workspace:
                     return 200, {"displayName": "Target", "capacityId": ids["capacity"]}
-                if endpoint in {f"{workspace}/items", f"{workspace}/kqlDatabases"}:
+                if endpoint == f"{workspace}/items":
+                    return 200, {"value": [
+                        {"id": ids["Lakehouse"], "type": "Lakehouse", "displayName": "FOS_Lakehouse"}
+                    ] + ([
+                        {"id": ids["Notebook"], "type": "Notebook",
+                         "displayName": "Capacity Events Update Eventstream"}
+                    ] if existing_notebook else [])}
+                if endpoint == f"{workspace}/kqlDatabases":
                     return 200, {"value": []}
                 self.assertEqual(endpoint, f"{workspace}/kqlDatabases/{ids['KQLDatabase']}")
                 return 200, {
@@ -370,13 +427,16 @@ class CapacityUtilizationImportTests(unittest.TestCase):
             parts = {part["path"]: base64.b64decode(part["payload"]) for part in payload["parts"]}
             self.assertNotIn(".schedules", parts)
             if endpoint.endswith("/updateDefinition"):
+                if endpoint == f"{workspace}/items/{ids['Notebook']}/updateDefinition":
+                    requests["Notebook"] = parts
+                    return 200, "(Empty)"
                 requests["update-db"] = parts
                 return 200, "(Empty)"
             kind = body.get("type") or "KQLDatabase"
             creates.append(kind)
             requests[kind] = parts
             if kind == "Notebook":
-                self.assertEqual(payload["format"], "fabricGitSource")
+                self.assertEqual(payload["format"], "ipynb")
             return 201, {"id": ids[kind]}
 
         self.assertEqual(self.summary["modules"], ["core", "capacity-utilization"])
@@ -385,7 +445,10 @@ class CapacityUtilizationImportTests(unittest.TestCase):
             {"old_id": entry["fos_id"], "new_id": ids[entry["name"].rsplit(".", 1)[-1]]}
             for entry in self.entries
         ])
-        self.assertEqual(creates, ["Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard"])
+        self.assertEqual(creates, [
+            kind for kind in ("Eventhouse", "KQLDatabase", "Eventstream", "Notebook", "DataPipeline", "KQLDashboard")
+            if kind != "Notebook" or not existing_notebook
+        ])
         self.assertEqual(json.loads(requests["KQLDatabase"]["DatabaseProperties.json"])["parentEventhouseItemId"], ids["Eventhouse"])
         stream = json.loads(requests["Eventstream"]["eventstream.json"])
         self.assertEqual(len(stream["sources"]), 2)
@@ -393,6 +456,13 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         self.assertEqual({node["name"] for node in stream["streams"][0]["inputNodes"]}, {source["name"] for source in stream["sources"]})
         eventhouse = next(d["properties"] for d in stream["destinations"] if d["type"] == "Eventhouse")
         self.assertEqual((eventhouse["workspaceId"], eventhouse["itemId"]), (ids["workspace"], ids["KQLDatabase"]))
+        notebook = json.loads(requests["Notebook"]["notebook-content.ipynb"])
+        self.assertEqual(notebook["metadata"]["dependencies"]["lakehouse"], {
+            "default_lakehouse": ids["Lakehouse"],
+            "default_lakehouse_name": "FOS_Lakehouse",
+            "default_lakehouse_workspace_id": ids["workspace"],
+            "known_lakehouses": [{"id": ids["Lakehouse"]}],
+        })
         pipeline = json.loads(requests["DataPipeline"]["pipeline-content.json"])
         activity = pipeline["properties"]["activities"][0]["typeProperties"]
         self.assertEqual((activity["workspaceId"], activity["notebookId"]), (ids["workspace"], ids["Notebook"]))
@@ -401,11 +471,35 @@ class CapacityUtilizationImportTests(unittest.TestCase):
         queryset = json.loads(requests["update-db"]["EmbeddedRealTimeQueryset.json"])["queryset"]
         self.assertEqual({source["databaseItemId"] for source in queryset["dataSources"]}, {ids["KQLDatabase"]})
 
+    def test_missing_or_ambiguous_lakehouse_fails_before_any_write(self):
+        inventory = json.loads((self.payload / "config" / "capacity_utilization_inventory.json").read_text(encoding="utf-8"))
+        workspace_id = str(UUID(int=100))
+        workspace = f"workspaces/{workspace_id}"
+        response = {"status_code": 200, "text": {
+            "capacityId": str(UUID(int=101)), "displayName": "Target",
+        }}
+        for records, error in (
+            ([], "Target FOS_Lakehouse was not found"),
+            ([{"id": str(UUID(int=i)), "type": "Lakehouse", "displayName": "FOS_Lakehouse"}
+              for i in (102, 103)], "Ambiguous target Lakehouse"),
+        ):
+            with self.subTest(records=records), patch(
+                "cicd.release.deploy_capacity_utilization.fabric_api", return_value=response
+            ) as api, patch(
+                "cicd.release.deploy_capacity_utilization.list_records", return_value=records
+            ):
+                with self.assertRaisesRegex(ValueError, error):
+                    deploy(workspace_id, inventory, self.entries, self.read_parts)
+                api.assert_called_once_with(workspace)
+
     def test_database_under_another_eventhouse_is_not_overwritten(self):
         workspace_id, capacity_id, house_id, database_id = (str(UUID(int=i)) for i in range(1, 5))
         workspace = f"workspaces/{workspace_id}"
         lists = {
-            f"{workspace}/items": [{"id": house_id, "type": "Eventhouse", "displayName": "FOS_Eventhouse"}],
+            f"{workspace}/items": [
+                {"id": house_id, "type": "Eventhouse", "displayName": "FOS_Eventhouse"},
+                {"id": str(UUID(int=6)), "type": "Lakehouse", "displayName": "FOS_Lakehouse"},
+            ],
             f"{workspace}/kqlDatabases": [{"id": database_id, "type": "KQLDatabase",
                 "displayName": "Capacity_Utilization", "properties": {"parentEventhouseItemId": str(UUID(int=5))}}],
         }
